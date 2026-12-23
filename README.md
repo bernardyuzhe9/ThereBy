@@ -1,9 +1,10 @@
 # ThereBy
 
-**Know when you'll be there by.** Pick two places in Malaysia and see your arrival time by rail, plus whether each line is running right now.
+**Know when you'll be there by.** Pick your places in Malaysia and see your arrival time by rail, plus whether each line is running right now.
 
 - **Lines:** MRT, LRT (including Shah Alam), Monorail, BRT Sunway, KTM (Komuter, ETS, Intercity), KLIA Ekspres and KLIA Transit
 - **Leave now, leave at, or arrive by** any time
+- **Stops along the way:** up to four, with how long you'll stay at each, and one total time and cost
 - **Any starting point:** a station, a mall or street, or your current location, with walking time included
 - **What it costs**, broken down by operator, including a much cheaper way to KLIA
 - **Live status** for each line, refreshed every minute, and routes that avoid lines reported as stopped
@@ -50,4 +51,4 @@ A GitHub Action refreshes timetables every night and deploys to GitHub Pages. To
 
 There are no accounts or trackers. Place searches go to OpenStreetMap's Nominatim. Your location is worked on in your browser and never put in the link. The map loads its tiles from OpenStreetMap for the area you view.
 
-Not affiliated with Rapid KL, KTMB or ERL. Code is MIT licensed; Leaflet (BSD-2-Clause) and Barlow (OFL) are bundled in `vendor/`.
+Not affiliated with Rapid KL, KTMB or ERL. Code is MIT licensed; Leaflet (BSD-2-Clause) and Mona Sans (OFL) are bundled in `vendor/`.
