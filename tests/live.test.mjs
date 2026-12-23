@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, parseStatus, parseVehicles, locate } from '../js/live.js';
+import { classify, parseStatus, parseVehicles, locate, mergeTrains } from '../js/live.js';
 test('status wording', () => {
   assert.equal(classify('Normal Service'), 'ok'); assert.equal(classify('Degraded Service'), 'warn'); assert.equal(classify('No Service'), 'down');
   assert.equal(classify('Service Suspended'), 'down'); assert.equal(classify('End of Service'), 'closed'); assert.equal(classify('Something new'), 'warn'); assert.equal(classify(''), 'unknown');
@@ -19,4 +19,10 @@ test('GTFS-realtime decoding', () => {
 test('train lateness', () => {
   const r = locate({ c: [3.05, 101] }, [[3, 101], [3.1, 101]], { dep: [0, 700], arr: [0, 600] }, 600);
   assert.equal(r.late, 5);
+});
+test('partial GPS feeds do not make trains vanish', () => {
+  const seen = new Map(), t = (label, at) => ({ label, trip: label, at });
+  assert.equal(mergeTrains(seen, [t('A', 1000), t('B', 1000)], 2000).length, 2);
+  assert.equal(mergeTrains(seen, [t('A', 60000)], 61000).length, 2);
+  assert.deepEqual(mergeTrains(seen, [t('A', 200000)], 302000).map((v) => v.label), ['A']);
 });

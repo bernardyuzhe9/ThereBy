@@ -55,10 +55,14 @@ export function parseVehicles(buf) {
   }
   return out;
 }
-export async function fetchTrains() {
-  const all = parseVehicles(new Uint8Array(await (await get(TRAINS_URL)).arrayBuffer()));
-  return all.filter((v) => v.at && Date.now() - v.at < 10 * 60e3); // ignore stale reports
+/** The feed sometimes sends only part of the fleet, so keep each train until its last report is 5 minutes old. */
+export function mergeTrains(seen, fresh, now = Date.now()) {
+  for (const v of fresh) { const k = v.label || v.trip; if (v.at && !(seen.get(k)?.at > v.at)) seen.set(k, v); }
+  for (const [k, v] of seen) if (now - v.at > 5 * 60e3) seen.delete(k);
+  return [...seen.values()];
 }
+const seenTrains = new Map();
+export const fetchTrains = async () => mergeTrains(seenTrains, parseVehicles(new Uint8Array(await (await get(TRAINS_URL)).arrayBuffer())));
 
 /** Where a timetabled train is along its route, and roughly how late. */
 export function locate(vehicle, stopCoords, trip, secAt) {

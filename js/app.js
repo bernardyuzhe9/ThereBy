@@ -38,7 +38,7 @@ const ICON = {
 function statusRow(id) {
   const l = net.lines[id], s = lineState(id), info = [];
   if (s.running && s.headway) info.push(`Train about every ${Math.round(s.headway / 60)} min`.replace('Train', l.mode === 'BRT' ? 'Bus' : 'Train'));
-  if (trains && l.op === 'KTM') info.push(s.seen ? `${s.seen} train${s.seen > 1 ? 's' : ''} on live GPS` : 'No trains on GPS');
+  if (trains && l.op === 'KTM') info.push(s.seen ? `${s.seen} train${s.seen > 1 ? 's' : ''} on live GPS` : 'no GPS reports right now');
   if (s.first < Infinity) info.push(`${clock(s.first)} to ${clock(s.last)}`);
   if (id === 'BRT') info.push('no live feed exists for this line');
   return `<li style="--c:${l.color}"><i></i><b>${esc(l.name)}</b><span class="state s-${s.state}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${ICON[s.state]}</svg>${esc(s.text)}</span>${s.remark ? `<p class="remark">${esc(s.remark)}</p>` : ''}<p class="info">${esc(info.join(' · '))}</p></li>`;
@@ -360,7 +360,9 @@ async function start() {
     navigator.geolocation.getCurrentPosition((p) => setEnd('from', streetPlace('My location', [p.coords.latitude, p.coords.longitude])),
       () => say('Couldn’t get your location. Allow it in your browser, or type a station.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
   });
+  const typed = ['from', 'to'].filter((k) => $('#' + k).value.trim()); // typed while the timetable was loading
   loadUrl(); view('plan'); renderStatus(); plan();
+  for (const k of typed) if (!ends[k] && document.activeElement === $('#' + k)) $('#' + k).dispatchEvent(new Event('input'));
   refresh();
   setInterval(refresh, 60e3);
   document.addEventListener('visibilitychange', refresh);
