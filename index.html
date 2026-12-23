@@ -7,6 +7,7 @@
 <meta name="description" content="Arrival times and live service status for MRT, LRT, Monorail, BRT, KTM and KLIA Ekspres in Malaysia.">
 <meta name="theme-color" content="#eceef0" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#0f1113" media="(prefers-color-scheme:dark)">
+<meta name="version" content="">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/fonts/mona-sans-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -59,6 +60,7 @@
   <div class="field"><label class="cap" for="spot-place" data-t>Station or place</label><input id="spot-place" type="text" role="combobox" aria-expanded="false" aria-controls="spot-place-list" aria-autocomplete="list" placeholder="Station or place" enterkeyhint="search"><ul id="spot-place-list" role="listbox" aria-label="Suggestions" hidden></ul></div>
   <p class="lead" data-t>Kept on this phone or computer only.</p>
   <div class="spot-end"><button class="link" type="button" id="spot-remove" data-t>Remove</button><button class="solid" type="button" id="spot-close" data-t>Close</button></div></dialog>
+<button id="update" type="button" hidden data-t>New version ready. Tap to update.</button>
 <p id="toast" role="status" hidden></p>
 <noscript><p class="msg">ThereBy needs JavaScript to work out your trip.</p></noscript>
 <script src="vendor/leaflet.js" defer></script>

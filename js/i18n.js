@@ -69,6 +69,7 @@ export const TEXT = {
   // Cost
   'Check fare': ['Semak tambang', '请查询票价'], 'about {x}': ['kira-kira {x}', '约 {x}'], '{x} + ticket': ['{x} + tiket', '{x} + 车票'], 'Check KTM': ['Semak KTM', '请查询 KTM'], 'KLIA trains': ['Kereta api KLIA', 'KLIA 列车'],
   'Rapid KL costs {x} if you buy tokens with cash.': ['Rapid KL berharga {x} jika anda membeli token dengan wang tunai.', '用现金购买 Rapid KL 代币需 {x}。'], 'KLIA tickets are 10% off when you buy online.': ['Tiket KLIA diskaun 10% jika dibeli dalam talian.', '网上购买 KLIA 车票可享九折。'], 'This station opened after KTM’s fare table was printed, so that fare is an estimate.': ['Stesen ini dibuka selepas jadual tambang KTM dicetak, jadi tambang itu anggaran.', '该站在 KTM 票价表印制后才启用，因此票价为估算。'], 'Some KTM tickets have no fixed public fare table. See {a} for the price.': ['Sesetengah tiket KTM tiada jadual tambang tetap. Lihat {a} untuk harga.', '部分 KTM 车票没有固定票价表，请到 {a} 查询。'], 'One adult, one way, paying by Touch ’n Go or card.': ['Seorang dewasa, sehala, bayar dengan Touch ’n Go atau kad.', '一位成人，单程，使用 Touch ’n Go 或银行卡付款。'],
+  'New version ready. Tap to update.': ['Versi baharu tersedia. Ketik untuk kemas kini.', '新版本已就绪，点按更新。'],
   // Map
   'Go from here': ['Pergi dari sini', '从这里出发'], 'Go to here': ['Pergi ke sini', '到这里去'], 'Stop here': ['Singgah di sini', '在此停留'], '{v} to {x}': ['{v} ke {x}', '{v} 开往 {x}'], 'seen {t}': ['dilihat {t}', '{t} 定位'],
 };

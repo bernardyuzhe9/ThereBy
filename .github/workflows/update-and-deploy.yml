@@ -39,7 +39,7 @@ jobs:
             git push
           fi
       - name: Collect the site
-        run: mkdir _site && cp -r index.html icon.svg manifest.webmanifest css js data vendor _site/
+        run: mkdir _site && cp -r index.html icon.svg manifest.webmanifest css js data vendor _site/ && node scripts/stamp.mjs _site "${GITHUB_SHA::10}-$GITHUB_RUN_NUMBER"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

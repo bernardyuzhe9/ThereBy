@@ -6,6 +6,7 @@ import { Fares, rm } from './fares.js';
 import { fetchStatus, fetchTrains, locate } from './live.js';
 import { myNow, addDays, clock, span, dayLabel } from './time.js';
 
+const BUILD = ''; // filled in by scripts/stamp.mjs when published
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const VALLEY = ['KJL', 'AGL', 'SPL', 'SAL', 'KGL', 'PYL', 'MRL', 'BRT', 'KTA', 'KTC', 'EKS', 'TRN'];
@@ -682,14 +683,31 @@ function replan() {
   plan();
   document.querySelectorAll('#results details').forEach((d, i) => { d.open = !!opened[i]; });
 }
+/** Load the newest page, replacing the browser's stored copy. */
+async function update() { try { await fetch(location.pathname, { cache: 'reload' }); } catch { return; } location.reload(); }
+let checked = 0;
+async function checkVersion() {
+  if (!BUILD || Date.now() - checked < 300e3) return;
+  checked = Date.now();
+  try {
+    const r = await fetch(`version.txt?t=${checked}`, { cache: 'no-store' }), latest = r.ok ? (await r.text()).trim() : BUILD;
+    if (latest === BUILD || !/^[\w-]+$/.test(latest)) return;
+    // Nothing on screen to lose: update quietly, once. Otherwise ask.
+    if (!Object.values(ends).some(Boolean) && !$('#spot').open && document.activeElement === document.body && sessionStorage.getItem('thereby.updated') !== latest) { sessionStorage.setItem('thereby.updated', latest); update(); }
+    else $('#update').hidden = false;
+  } catch { /* offline: try again later */ }
+}
 async function start() {
+  // An older stored page with newer code behind it: fetch the matching page, once.
+  const page = document.querySelector('meta[name=version]')?.content ?? '';
+  if (BUILD && page !== BUILD) { try { if (sessionStorage.getItem('thereby.healed') !== BUILD) { sessionStorage.setItem('thereby.healed', BUILD); return update(); } } catch { /* carry on */ } }
   let known; try { known = localStorage.getItem('thereby.lang'); } catch { /* not allowed */ }
   setLang(known ?? (navigator.language || 'en').slice(0, 2)); translate();
   $('#spot').addEventListener('close', () => { delete ends['spot-place']; });
   $('#lang').addEventListener('change', (e) => changeLang(e.target.value));
   const load = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(r.status); return r.json(); };
   let table;
-  try { [net, table] = await Promise.all([load('data/network.json'), load('data/fares.json')]); }
+  try { [net, table] = await Promise.all([load(`data/network.json${BUILD && `?v=${BUILD}`}`), load(`data/fares.json${BUILD && `?v=${BUILD}`}`)]); }
   catch { return say(t('The timetable didn’t load. Check your connection and reload the page.')); }
   planner = new Planner(net); fares = new Fares(net, table);
   for (const p of net.patterns) for (const t of p.trips ?? []) trips[t.id] = { p, t };
@@ -741,8 +759,9 @@ async function start() {
   const typed = ['from', 'to'].filter((k) => $('#' + k).value.trim()); // typed while the timetable was loading
   loadUrl(); nameStops(); view(matchMedia('(max-width:860px)').matches ? 'plan' : 'map'); renderStatus(); fresh = true; plan();
   for (const k of typed) if (!ends[k] && document.activeElement === $('#' + k)) $('#' + k).dispatchEvent(new Event('input'));
-  refresh();
-  setInterval(refresh, 60e3);
-  document.addEventListener('visibilitychange', refresh);
+  refresh(); checkVersion();
+  $('#update').addEventListener('click', update);
+  setInterval(() => { refresh(); if (!document.hidden) checkVersion(); }, 60e3);
+  document.addEventListener('visibilitychange', () => { refresh(); if (!document.hidden) checkVersion(); });
 }
 start();
