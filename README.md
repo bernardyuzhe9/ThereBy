@@ -1,1 +1,47 @@
-# ThereBy
+# BilaSampai
+
+**"Bila sampai?" means "When will I arrive?"** Pick two places in Malaysia and see your arrival time by rail, plus whether each line is running right now.
+
+- **Lines:** MRT, LRT (including Shah Alam), Monorail, BRT Sunway, KTM (Komuter, ETS, Intercity), KLIA Ekspres and KLIA Transit
+- **Leave now, leave at, or arrive by** any time
+- **Any starting point:** a station, a mall or street, or your current location, with walking time included
+- **Live status** for each line, refreshed every minute, and routes that avoid lines reported as stopped
+- **Live KTM trains** on the map, with how late your train is
+
+## Where the numbers come from
+
+| What | Source | How exact |
+|---|---|---|
+| KTM times | [data.gov.my](https://developer.data.gov.my) GTFS | Real timetable, train by train |
+| KLIA Ekspres and Transit times | Official ERL PDFs, transcribed in `scripts/sources/erl-timetable.csv` | Real timetable, train by train |
+| MRT, LRT, Monorail, BRT times | [data.gov.my](https://developer.data.gov.my) GTFS | Average: no exact departures are published, so the app adds half the gap between trains and shows a range |
+| Line status | [MTREC](https://documenter.getpostman.com/view/40279048/2sAYBd67bZ), a community service | Can lag behind official announcements |
+| KTM train positions | data.gov.my GTFS Realtime | Live GPS |
+| Place search and map | [OpenStreetMap](https://www.openstreetmap.org/copyright) | |
+
+### Known limits
+
+- The open feed's running times for the Putrajaya and Sri Petaling lines are about 20% shorter than published end-to-end times (84 and 74 minutes). The app scales them to match; the Ampang Line shares track, so it uses the same factor. See `scripts/sources/overrides.json`.
+- For the Kelana Jaya Line the feed says 98 minutes end to end; a news report from its opening said 84. The app uses the feed, so it may predict slightly late.
+- Interchange walking times are estimates.
+- The BRT has no public live feed, so the app says so instead of guessing.
+- Rapid KL may run fewer trains on public holidays; the feed doesn't say.
+- ERL publishes no open feed. When it changes its timetable, update `erl-timetable.csv` by hand.
+
+## Run it
+
+No build step and no dependencies (Node 22 for the scripts):
+
+```sh
+npx http-server .              # open the site
+node scripts/build-data.mjs    # refresh the timetables
+npm test
+```
+
+A GitHub Action refreshes timetables every night and deploys to GitHub Pages. To turn the site on: **Settings → Pages → Source: GitHub Actions**, then run the workflow once.
+
+## Privacy
+
+There are no accounts or trackers. Place searches go to OpenStreetMap's Nominatim. Your location is worked on in your browser and never put in the link. The map loads its tiles from OpenStreetMap for the area you view.
+
+Not affiliated with Rapid KL, KTMB or ERL. Code is MIT licensed; Leaflet (BSD-2-Clause) and Barlow (OFL) are bundled in `vendor/`.

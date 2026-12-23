@@ -1,0 +1,48 @@
+name: Update timetables and deploy
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 19 * * *' # 3:17 am in Malaysia, before the first trains
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the latest official timetables
+        # If a feed is down or fails validation, the last good timetable is kept.
+        run: node scripts/build-data.mjs || echo "::warning::Timetable update failed; keeping the last good data"
+      - name: Test
+        run: node --test tests/*.test.mjs
+      - name: Save changed timetables
+        if: github.event_name != 'push'
+        run: |
+          # Ignore the build timestamp when deciding whether anything changed.
+          strip() { sed 's/"built":"[^"]*"//'; }
+          if [ "$(git show HEAD:data/network.json | strip | sha256sum)" != "$(strip < data/network.json | sha256sum)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qm "Update official timetables" data/network.json
+            git push
+          fi
+      - name: Collect the site
+        run: mkdir _site && cp -r index.html icon.svg manifest.webmanifest css js data vendor _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

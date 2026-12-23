@@ -1,0 +1,79 @@
+{
+  "_about": "Hand-checked facts the open feeds lack or get wrong. Each entry says why it exists.",
+  "runtimeCalibration": {
+    "_why": "The open feed's running times for these lines are much faster than published end-to-end times. Scaled to match. AGL shares SPL's track, so it uses the same factor.",
+    "PYL": { "publishedMinutes": 84 },
+    "SPL": { "publishedMinutes": 74 },
+    "AGL": { "sameFactorAs": "SPL" }
+  },
+  "coordinates": {
+    "_why": "The feed gives Seri Setia the same coordinates as Setia Jaya. Corrected from OpenStreetMap.",
+    "53500": [3.0845126, 101.6219552]
+  },
+  "names": {
+    "19600": "Bandar Tasik Selatan",
+    "50300": "Batu Kentonmen",
+    "PY14": "Kentonmen",
+    "BRT7": "USJ 7",
+    "BRT5": "SunU-Monash",
+    "BRT6": "South Quay-USJ 1",
+    "BRT4": "SunMed",
+    "SA7": "Glenmarie 2",
+    "SA12": "Dato' Menteri",
+    "19205": "Mid Valley",
+    "55200": "Pelabuhan Klang Selatan",
+    "55100": "Jalan Kastam",
+    "53400": "Kampung Dato Harun",
+    "55000": "Kampung Raja Uda"
+  },
+  "aliases": {
+    "Bandar Tasik Selatan": "tbs terminal bersepadu selatan bus",
+    "KLIA T1": "klia1 airport lapangan terbang kuala lumpur international",
+    "KLIA T2": "klia2 airport lapangan terbang airasia lcct",
+    "KL Sentral": "nu sentral kuala lumpur central",
+    "Muzium Negara": "kl sentral national museum",
+    "Mid Valley": "megamall the gardens",
+    "Abdullah Hukum": "kl eco city mid valley megamall",
+    "KLCC": "petronas twin towers suria",
+    "Bukit Bintang": "pavilion lot 10",
+    "Imbi": "berjaya times square",
+    "Pasar Seni": "central market chinatown petaling street",
+    "Tun Razak Exchange": "trx exchange mall",
+    "Plaza Rakyat": "pudu sentral",
+    "Merdeka": "merdeka 118",
+    "Sunway Lagoon": "sunway pyramid",
+    "Bandar Utama": "1 utama one utama",
+    "Mutiara Damansara": "the curve ikea ikano",
+    "SunMed": "sunway medical",
+    "Bukit Jalil": "stadium axiata arena",
+    "Putrajaya & Cyberjaya": "putrajaya sentral",
+    "Universiti": "um pantai university malaya"
+  },
+  "erlStops": {
+    "_why": "ERL publishes no open feed. Timetable transcribed from the official PDFs in erl-timetable.csv.",
+    "ERL1": ["KL Sentral", 3.134167, 101.686111],
+    "ERL2": ["Bandar Tasik Selatan", 3.0762, 101.7111],
+    "ERL3": ["Putrajaya & Cyberjaya", 2.931832, 101.6710185],
+    "ERL4": ["Salak Tinggi", 2.8254477, 101.7131275],
+    "ERL5": ["KLIA T1", 2.755, 101.7049],
+    "ERL6": ["KLIA T2", 2.7446, 101.6857]
+  },
+  "interchanges": {
+    "_why": "Walking minutes between platforms. Estimates based on distance and station layout.",
+    "pairs": [
+      ["AG13","KG22",4],["AG11","PY24",4],["SP11","PY24",4],["AG9","MR4",4],["SP9","MR4",4],
+      ["AG8","KG17",6],["SP8","KG17",6],["AG7","KJ13",3],["SP7","KJ13",3],["AG6","18900",6],["SP6","18900",6],
+      ["AG4","18800",8],["SP4","18800",8],["AG3","PY17",4],["SP3","PY17",4],["AG3","MR11",4],["SP3","MR11",4],["PY17","MR11",5],
+      ["KJ37","SP31",1],["KJ31","BRT7",3],["KJ28","53700",3],["KJ27","SA7",6],["KJ17","52700",3],["KJ17","19205",12],["52700","19205",12],
+      ["KJ15","19100",4],["KJ15","MR1",7],["KJ15","KG15",8],["KG15","19100",8],["KG15","MR1",10],["19100","MR1",7],
+      ["KJ14","KG16",3],["KJ14","19000",7],["KG16","19000",7],["KJ12","MR8",7],["KJ9","PY20",7],["KJ10","PY21",11],
+      ["SP16","PY29",3],["SP15","19600",4],["SP13","19400",8],["KG04","PY01",1],["KG09","SA1",6],["KG18A","MR6",5],["KG20","PY23",3],
+      ["KG35","20400",4],["PY04","18500",5],["PY08","18400",5],["PY13","50400",3],["PY14","50300",8],["BRT1","53600",4],["SA20","54700",10],
+      ["ERL1","19100",5],["ERL1","KJ15",5],["ERL1","MR1",7],["ERL1","KG15",9],["ERL2","SP15",4],["ERL2","19600",4],["ERL3","PY41",4]
+    ]
+  },
+  "holidays": {
+    "_why": "National public holidays: ERL runs its weekend timetable. 2027 list from the Prime Minister's Department announcement of 27 Aug 2026. Dates of some religious holidays may still move.",
+    "dates": ["2026-12-25","2027-02-06","2027-02-07","2027-03-10","2027-03-11","2027-05-01","2027-05-17","2027-05-20","2027-06-06","2027-06-07","2027-08-15","2027-08-31","2027-09-16","2027-10-28","2027-12-25"]
+  }
+}
