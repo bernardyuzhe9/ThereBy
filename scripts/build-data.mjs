@@ -145,10 +145,29 @@ for (const [i, r] of csv(readFileSync(here('sources/erl-timetable.csv'), 'utf8')
   const t = r.times.split(' ').map(sec);
   addTrip(r.service === 'ekspres' ? 'EKS' : 'TRN', r.stops.split(' '), t, t, `erl:${r.days}`, `erl${i}`);
 }
+// Trains that skip stations still pass them: draw their path through the stops of slower trains.
+const via = {}, dist = ([a, b], [c, d]) => Math.hypot((a - c) * 111200, (b - d) * 111000);
+const passed = (a, b) => {
+  const k = [a, b].sort().join('|');
+  if (k in via) return via[k] && (via[k][0] === a ? via[k] : [...via[k]].reverse());
+  let best = null;
+  for (const { stops: s } of timed.values()) {
+    const i = s.indexOf(a), j = s.indexOf(b);
+    if (i < 0 || j < 0 || Math.abs(i - j) < 2) continue;
+    const mid = i < j ? s.slice(i, j + 1) : s.slice(j, i + 1).reverse();
+    const len = mid.slice(1).reduce((n, x, m) => n + dist(stops[mid[m]].c, stops[x].c), 0);
+    if (len < 1.6 * dist(stops[a].c, stops[b].c) && mid.length > (best?.length ?? 2)) best = mid;
+  }
+  via[k] = null; // guards against loops while expanding
+  if (best) best = best.slice(1).flatMap((x, m) => (passed(best[m], x) ?? [best[m], x]).slice(m ? 1 : 0));
+  via[k] = best;
+  return best;
+};
 for (const p of timed.values()) {
   p.trips.sort((a, b) => a.dep[0] - b.dep[0]);
   patterns.push(p);
-  (lines[p.line].path ??= []).push(p.stops.map((s) => stops[s].c));
+  const full = p.stops.slice(1).flatMap((x, i) => (passed(p.stops[i], x) ?? [p.stops[i], x]).slice(i ? 1 : 0));
+  (lines[p.line].path ??= []).push(full.map((s) => stops[s].c));
 }
 // Keep only the segments that add something new to each drawn line.
 for (const l of Object.values(lines)) if (!l.freq) {
@@ -168,7 +187,6 @@ for (const id in stops) if (/^AG\d/.test(id)) { const sp = 'SP' + id.slice(2); i
 for (const p of patterns) for (const s of p.stops) if (!stops[s].l.includes(p.line)) stops[s].l.push(p.line);
 for (const id in stops) if (!stops[id].l.length) delete stops[id];
 for (const id in lines) if (!patterns.some((p) => p.line === id)) delete lines[id];
-const dist = ([a, b], [c, d]) => Math.hypot((a - c) * 111200, (b - d) * 111000);
 const stations = [];
 for (const [id, s] of Object.entries(stops)) {
   const g = stations.find((x) => x.name === s.n && dist(x.c, s.c) < 350);
@@ -183,6 +201,6 @@ for (const p of patterns) for (const t of p.trips ?? [p]) for (let i = 1; i < p.
   if (!(t.arr[i] >= t.dep[i - 1]) || !(t.dep[i] >= t.arr[i])) fail(`times go backwards on ${p.line} ${t.id ?? ''} at ${p.stops[i]}`);
 for (const s in stops) if (!stops[s].c.every(Number.isFinite)) fail(`no coordinates for ${s}`);
 
-const out = { built: new Date().toISOString(), ktmUntil: calendar['ktm:komuter_weekday']?.until, holidays: fixes.holidays.dates, lines, stops, stations, walks, calendar, patterns };
+const out = { built: new Date().toISOString(), ktmUntil: calendar['ktm:komuter_weekday']?.until, holidays: fixes.holidays.dates, lines, stops, stations, via: Object.fromEntries(Object.entries(via).filter(([, v]) => v)), walks, calendar, patterns };
 writeFileSync(here('../data/network.json'), JSON.stringify(out));
 console.log(`${Object.keys(lines).length} lines, ${stations.length} stations, ${patterns.length} patterns, ${(JSON.stringify(out).length / 1024).toFixed(0)} KB; scaling`, factor);

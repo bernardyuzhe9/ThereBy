@@ -10,6 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="data/network.json" as="fetch" crossorigin>
+<link rel="preload" href="data/fares.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -39,7 +40,7 @@
       <div class="pick" id="pick" hidden><label>Date <input type="date" id="date"></label><label>Time <input type="time" id="time"></label></div>
     </form>
     <p class="msg" id="msg" role="status" hidden></p>
-    <div id="results" aria-live="polite"></div>
+    <div id="results"></div>
   </section>
   <section class="side" aria-label="Live status and map">
     <div class="tabs"><button type="button" data-go="status">Live status</button><button type="button" data-go="map">Map</button></div>

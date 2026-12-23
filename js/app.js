@@ -1,4 +1,5 @@
-import { Planner, metres, walkTime } from './planner.js';
+import { Planner, metres, walkTime, key } from './planner.js';
+import { Fares, rm } from './fares.js';
 import { fetchStatus, fetchTrains, locate } from './live.js';
 import { myNow, clock, span, dayLabel } from './time.js';
 
@@ -7,9 +8,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const VALLEY = ['KJL', 'AGL', 'SPL', 'SAL', 'KGL', 'PYL', 'MRL', 'BRT', 'KTA', 'KTC', 'EKS', 'TRN'];
 const WALK_LIMIT = 2000; // metres in a straight line
 
-let net, planner, trips = {}, live = null, liveError = false, trains = null, trainsError = false;
+let net, planner, fares, trips = {}, live = null, liveError = false, trains = null, trainsError = false;
 const ends = { from: null, to: null };
-let result = null, open = 0, included = new Set(), skipped = new Set(), map, layers = {};
+let result = null, open = 0, fitted = '', included = new Set(), skipped = new Set(), map, layers = {};
 
 const ink = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#1b1f24' : '#fff'; };
 const paint = (l) => `background:${net.lines[l].color};color:${ink(net.lines[l].color)}`;
@@ -53,7 +54,7 @@ function renderStatus() {
   const wasOpen = $('#status details')?.open;
   $('#status').innerHTML = `<h2>Klang Valley</h2><p class="stamp">${stamp}</p><ul class="board">${rows.map(statusRow).join('')}</ul>
     <details${wasOpen ? ' open' : ''}><summary>KTM in the rest of Malaysia</summary>${trainsError ? '<p class="stamp">KTM train positions are unavailable right now.</p>' : ''}<ul class="board">${rest.map(statusRow).join('')}</ul></details>
-    <p class="fine">Line status comes from <a href="https://mtrec.name.my">MTREC</a>, a community service, so it can lag behind official news on <a href="https://myrapid.com.my">MyRapid</a>. KTM train positions come from <a href="https://developer.data.gov.my">data.gov.my</a>. MRT and LRT times are averages based on how often trains run, with Putrajaya and Sri Petaling Line times adjusted to published journey times. KTM${net.ktmUntil ? ` (timetable to ${esc(net.ktmUntil.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1'))})` : ''} and KLIA trains use their timetables. Place search and map by <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</p>`;
+    <p class="fine">Line status comes from <a href="https://mtrec.name.my">MTREC</a>, a community service, so it can lag behind official news on <a href="https://myrapid.com.my">MyRapid</a>. KTM train positions come from <a href="https://developer.data.gov.my">data.gov.my</a>. MRT and LRT times are averages based on how often trains run, with Putrajaya and Sri Petaling Line times adjusted to published journey times. Fares are from Rapid KL, KTM and ERL tables. KTM${net.ktmUntil ? ` (timetable to ${esc(net.ktmUntil.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1'))})` : ''} and KLIA trains use their timetables. Place search and map by <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</p>`;
   const worst = bad.some(([, s]) => s.state === 'down') ? 'down' : bad.length ? 'warn' : live && !liveError ? 'ok' : '';
   const say = bad.length === 1 ? `${short(bad[0][0])}: ${bad[0][1].text.toLowerCase()}` : bad.length ? `${bad.length} lines have issues` : live && !liveError ? 'No issues reported' : liveError ? 'Live status unavailable' : 'Checking lines…';
   $('#summary').innerHTML = `<i class="dot ${worst}"></i><span>${esc(say)}</span>`;
@@ -82,14 +83,16 @@ function streetPlace(name, c) {
 }
 function setEnd(which, place) {
   ends[which] = place;
-  $('#' + which).value = place?.name ?? '';
+  const input = $('#' + which), other = which === 'from' ? 'to' : 'from';
+  input.value = place?.name ?? '';
+  if (document.activeElement === input) { input.blur(); if (place && !ends[other]) $('#' + other).focus(); } // put the phone keyboard away
   open = 0; included.clear(); skipped.clear();
   plan();
 }
 function combo(which) {
   const input = $('#' + which), list = $(`#${which}-list`);
-  let items = [], at = -1, req = 0;
-  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
+  let items = [], at = -1, req = 0, placing = false;
+  const close = () => { placing = false; list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
   const show = (html) => { list.innerHTML = html; list.hidden = !html; input.setAttribute('aria-expanded', String(!!html)); mark(items.length ? 0 : -1); };
   const mark = (i) => {
     at = i;
@@ -98,16 +101,31 @@ function combo(which) {
   const option = (i, name, sub, extra = '') => `<li role="option" id="${which}-o${i}" data-i="${i}"><span>${esc(name)}<small>${esc(sub)}</small></span>${extra}</li>`;
   const suggest = () => {
     const q = input.value.trim();
-    req++;
+    req++; placing = false;
     if (!q) { items = []; return close(); }
     items = matches(q).map((s) => ({ pick: () => setEnd(which, stationPlace(s)), s }));
     if (q.length > 2) items.push({ search: q });
     show(items.map((it, i) => it.s ? option(i, it.s.name, [...new Set(linesOf(it.s).map((l) => net.lines[l].mode))].join(', '), `<span class="chips">${linesOf(it.s).map((l) => `<i class="chip mini" style="background:${net.lines[l].color}"></i>`).join('')}</span>`)
       : option(i, `Search places for “${q}”`, 'Malls, offices, streets, landmarks')).join('') || '<li role="option" aria-disabled="true">Keep typing…</li>');
+    if (items.at(-1)?.search && items.length > 1) list.lastElementChild.classList.add('more');
+    fit();
   };
+  // Keep the whole list between the box and the phone keyboard.
+  const fit = () => {
+    if (list.hidden) return;
+    const v = window.visualViewport, bottom = v ? v.offsetTop + v.height : innerHeight;
+    const dock = document.querySelector('.dock').offsetHeight;
+    list.style.maxHeight = `${Math.max(150, Math.min(360, bottom - dock - list.getBoundingClientRect().top - 8))}px`;
+  };
+  window.visualViewport?.addEventListener('resize', () => {
+    if (document.activeElement !== input) return;
+    if (innerWidth <= 860) input.parentElement.scrollIntoView({ block: 'start' });
+    fit();
+  });
   const find = async (q) => {
     const mine = ++req;
     items = [];
+    placing = true; // results stay open even if the keyboard is dismissed
     show('<li role="option" aria-disabled="true">Searching…</li>');
     try {
       const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'my', limit: 6, viewbox: '101.2,3.5,102,2.6' }), { signal: AbortSignal.timeout(12000) });
@@ -119,22 +137,34 @@ function combo(which) {
     } catch { if (mine === req) show('<li role="option" aria-disabled="true">Place search is not responding. Try a station name instead.</li>'); }
   };
   const choose = (i) => { const it = items[i]; if (!it) return; if (it.search) return find(it.search); req++; close(); it.pick(); };
-  input.addEventListener('input', () => { ends[which] = null; suggest(); });
+  // Leaving the box never strands half-typed text: use the obvious match, or go back to the last choice.
+  const settle = () => {
+    req++; close();
+    const q = input.value.trim(), now = ends[which];
+    if (!q) { if (now) setEnd(which, null); return; }
+    if (now?.name === q) return;
+    const m = matches(q);
+    if (m.length && (m.length === 1 || norm(m[0].name) === norm(q))) setEnd(which, stationPlace(m[0]));
+    else if (now) input.value = now.name;
+    else say(`Pick “${q}” from the list, or tap “Search places”.`);
+  };
+  input.addEventListener('input', suggest);
   input.addEventListener('focus', () => input.select());
-  input.addEventListener('blur', () => { req++; close(); if (!input.value.trim()) { if (result) { result = null; plan(); } } });
+  input.addEventListener('blur', () => { if (!placing) settle(); });
+  document.addEventListener('pointerdown', (e) => { if (placing && !input.parentElement.contains(e.target)) settle(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden) choose(at); }
-    else if (e.key === 'Escape') close();
+    else if (e.key === 'Escape') { input.value = ends[which]?.name ?? ''; close(); }
     else if (/^Arrow(Up|Down)$/.test(e.key) && items.length) { e.preventDefault(); mark((at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length); }
   });
-  list.addEventListener('pointerdown', (e) => e.preventDefault());
+  for (const t of ['pointerdown', 'mousedown']) list.addEventListener(t, (e) => e.preventDefault());
   list.addEventListener('click', (e) => { const o = e.target.closest('[data-i]'); if (o) choose(+o.dataset.i); });
 }
 
 // ---------- Planning ----------
 const mode = () => $('input[name=mode]:checked').value;
 function say(text) { $('#msg').textContent = text ?? ''; $('#msg').hidden = !text; }
-function plan() {
+function plan(keep) {
   const { from, to } = ends;
   result = null; say();
   saveUrl();
@@ -152,7 +182,8 @@ function plan() {
   result = { ...r, down, now, mode: m, asked: sec, direct };
   if (r.same) say(from.street || to.street ? `Both are next to the same station. Walking takes about ${span(walkTime(from.c, to.c))}.` : 'You’re already there: both are the same station.');
   else if (!r.journeys.length) say(avoid.size ? 'No route without the lines being avoided.' : m === 'arrive' ? 'No train gets you there by then. Try a later time.' : 'No trains found for this trip on that day.');
-  open = Math.min(open, Math.max(0, r.journeys.length - 1));
+  for (const j of r.journeys) j.fare = fares.price(j);
+  open = Math.max(0, r.journeys.findIndex((j) => key(j) === keep));
   render();
 }
 function trainNote(r) {
@@ -177,7 +208,7 @@ function steps(j) {
     const p = pattern(l), line = net.lines[l.line], mid = p.stops.slice(l.i + 1, l.j), vehicle = line.mode === 'BRT' ? 'bus' : 'train';
     const wait = l.dep - l.ready;
     const when = l.headway ? `${l.last ? `Last ${vehicle}s of the night. ` : ''}Every ${Math.round(l.headway / 60)} min, so allow about ${span(wait)} wait` : `Timetabled ${clock(l.dep)}${wait >= 60 ? `, ${span(wait)} wait` : ''}`;
-    const tag = line.book ? '<p class="late">Buy a ticket ahead: seats can sell out</p>' : line.premium ? '<p>Premium airport fare applies</p>' : '';
+    const tag = line.book ? '<p class="late">Buy a ticket ahead: seats can sell out</p>' : line.premium ? '<p>Airport fare applies</p>' : '';
     html += li('', line.color, stopName(p.stops[l.i]), clock(l.dep),
       `<p><span class="chip" style="${paint(l.line)}">${esc(line.name)}</span> towards ${esc(stopName(p.stops.at(-1)))}</p><p>${when}</p>${tag}${today ? trainNote(l) : ''}
        ${mid.length ? `<details><summary>${mid.length + 1} stops, ${span(l.arr - l.dep)}</summary><ol>${mid.map((s) => `<li>${esc(stopName(s))}</li>`).join('')}</ol></details>` : `<p>1 stop, ${span(l.arr - l.dep)}</p>`}`);
@@ -205,16 +236,17 @@ function render() {
   for (const [k, w] of [['from', 'starting point'], ['to', 'destination']]) if (ends[k].far) html += `<p class="msg">The nearest station to your ${w} is ${esc(ends[k].far.name)}, ${ends[k].far.km.toFixed(1)} km away. Getting ${k === 'from' ? 'there' : 'from there'} isn’t included in the time.</p>`;
   if (result.direct && result.direct < (js[0].end - js[0].start) * 1.15) html += `<p class="msg">Walking the whole way takes about ${span(result.direct)}.</p>`;
   const quick = Math.min(...js.map((j) => j.end - j.start)), few = Math.min(...js.map((j) => j.changes));
+  const cost = (j) => j.fare.partial ? Infinity : j.fare.total, cheap = Math.min(...js.map(cost));
   js.forEach((j, i) => {
     const total = j.end - j.start, isOpen = i === open, day = j.date !== result.now.date || result.nextDay ? ` ${dayLabel(result.date ?? j.date, result.now.date)}` : '';
-    const tags = [i === 0 && 'Best choice', i && total === quick && 'Fastest', i && j.changes === few && js[0].changes > few && 'Fewest changes'].filter(Boolean);
+    const tags = [i === 0 && 'Best choice', i && total === quick && 'Fastest', i && j.changes === few && js[0].changes > few && 'Fewest changes', i && cost(j) === cheap && cost(js[0]) > cheap && 'Cheapest'].filter(Boolean);
     const spread = Math.round(j.spread / 60);
     const range = spread >= 1 ? `${clock(j.end - j.spread)} to ${clock(j.end + j.spread)}` : '';
     html += `<article class="trip${isOpen ? ' open' : ''}"><button type="button" data-trip="${i}" aria-expanded="${isOpen}">
       <span class="head"><span><span class="lead">${tags.length && !isOpen ? esc(tags.join(', ')) + ': there by' : 'There' + esc(day) + ' by'}</span><span class="eta">${clock(j.end)}</span></span>
-      <span class="dur"><b>${span(total)}</b>${isOpen ? `${j.changes ? `${j.changes} change${j.changes > 1 ? 's' : ''}` : 'Direct'}` : ` · ${j.changes ? `${j.changes} change${j.changes > 1 ? 's' : ''}` : 'direct'}`}</span></span>
+      <span class="dur"><b>${span(total)}</b>${isOpen ? `${j.changes ? `${j.changes} change${j.changes > 1 ? 's' : ''}` : 'Direct'}` : ` · ${j.changes ? `${j.changes} change${j.changes > 1 ? 's' : ''}` : 'direct'}`}<span class="cost">${fareText(j.fare)}</span></span></span>
       ${isOpen ? `<span class="lead">Leave ${clock(j.start)} · ${range ? `usually ${range}` : 'fixed timetable'}</span>` : ''}${bar(j)}</button>
-      ${isOpen ? `<div class="body">${trouble(j)}${noRush(j)}<ol class="steps">${steps(j)}</ol></div>` : ''}</article>`;
+      ${isOpen ? `<div class="body">${trouble(j)}${noRush(j)}<ol class="steps">${steps(j)}</ol>${fareTable(j)}</div>` : ''}</article>`;
   });
   const keep = document.activeElement?.dataset?.trip;
   box.innerHTML = html;
@@ -222,6 +254,19 @@ function render() {
   drawRoute();
 }
 function downNote() { return `<div class="note down"><p><b>${esc(result.down.map(short).join(', '))}</b> reported as not running, so this route avoids ${result.down.length > 1 ? 'them' : 'it'}.</p><button class="link" type="button" data-include>Plan with ${result.down.length > 1 ? 'them' : 'it'} anyway</button></div>`; }
+function fareText(f) {
+  const known = f.parts.some((p) => p.rm !== null);
+  if (!known) return 'Check fare';
+  return `${f.approx ? 'about ' : ''}${rm(f.total)}${f.partial ? ' + ticket' : ''}`;
+}
+function fareTable(j) {
+  const f = j.fare, notes = [], cash = f.parts.reduce((a, p) => a + (p.op === 'rapid' ? p.cash : 0), 0), card = f.parts.reduce((a, p) => a + (p.op === 'rapid' ? p.rm : 0), 0);
+  if (cash > card + 0.01) notes.push(`Rapid KL costs ${rm(cash)} if you buy tokens with cash.`);
+  if (f.parts.some((p) => p.op === 'erl')) notes.push('KLIA tickets are 10% off when you buy online.');
+  if (f.approx) notes.push('This station opened after KTM’s fare table was printed, so that fare is an estimate.');
+  if (f.parts.some((p) => p.rm === null)) notes.push('Some KTM tickets have no fixed public fare table. See <a href="https://www.ktmb.com.my">ktmb.com.my</a> for the price.');
+  return `<section class="fare"><h3>Cost</h3><dl>${f.parts.map((p) => `<div><dt>${esc(p.label)}<small>${esc(stopName(p.from))} to ${esc(stopName(p.to))}</small></dt><dd>${p.rm === null ? 'Check KTM' : (p.approx ? 'about ' : '') + rm(p.rm)}</dd></div>`).join('')}${f.parts.length > 1 ? `<div class="sum"><dt>Total</dt><dd>${fareText(f)}</dd></div>` : ''}</dl><p>One adult, one way, paying by Touch ’n Go or card. ${notes.join(' ')}</p></section>`;
+}
 function noRush(j) {
   const r = j.rides[0], spare = r.dep - r.ready;
   if (r.headway || spare < 600 || j.legs[0] !== r) return '';
@@ -244,7 +289,7 @@ function initMap() {
   layers.lines = L.layerGroup().addTo(map); layers.route = L.layerGroup().addTo(map); layers.trains = L.layerGroup().addTo(map);
   for (const [id, l] of Object.entries(net.lines)) if (id !== 'EKS') for (const path of l.path) L.polyline(path, { color: l.color, weight: l.book ? 2 : 4, opacity: 0.75, interactive: false }).addTo(layers.lines);
   for (const s of net.stations) {
-    const m = L.circleMarker(s.c, { radius: s.ids.length > 1 ? 6 : 4, color: '#1b1f24', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(layers.lines);
+    const m = L.circleMarker(s.c, { big: s.ids.length > 1, radius: 4, color: '#1b1f24', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(layers.lines);
     m.bindTooltip(esc(s.name), { className: 'tip' });
     m.bindPopup(() => {
       const d = document.createElement('div');
@@ -253,6 +298,8 @@ function initMap() {
       return d;
     });
   }
+  const size = () => { const z = map.getZoom(); layers.lines.eachLayer((x) => { if (x instanceof L.CircleMarker) x.setRadius(Math.max(2, z - 8 + (x.options.big ? 2 : 0))).setStyle({ weight: z < 12 ? 1.5 : 2 }); }); };
+  map.on('zoomend', size); size();
   drawRoute(); drawTrains();
 }
 function drawRoute() {
@@ -260,28 +307,33 @@ function drawRoute() {
   layers.route.clearLayers();
   const j = result?.journeys?.[open];
   layers.lines.eachLayer((x) => x.setStyle?.(x instanceof L.CircleMarker ? { opacity: j ? 0.4 : 1, fillOpacity: j ? 0.4 : 1 } : { opacity: j ? 0.2 : 0.75 }));
-  if (!j) return;
+  if (!j) { layers.fit = null; fitted = ''; return; }
   const all = [];
   const seg = (pts, o) => { L.polyline(pts, o).addTo(layers.route); all.push(...pts); };
   const foot = { color: '#55606b', weight: 5, dashArray: '2 9' };
   if (ends.from.street && !ends.from.far) seg([ends.from.c, net.stops[first(j)].c], foot);
+  const ends2 = [first(j), lastStop(j)];
   for (const l of j.legs) {
     if (l.type === 'walk') { seg([net.stops[l.from].c, net.stops[l.to].c], foot); continue; }
     const ids = pattern(l).stops.slice(l.i, l.j + 1), pts = trace(l.line, ids);
     seg(pts, { color: '#fff', weight: 11, opacity: 0.9 }); seg(pts, { color: net.lines[l.line].color, weight: 7 });
-    for (const id of [ids[0], ids.at(-1)]) L.circleMarker(net.stops[id].c, { radius: 7, color: '#1b1f24', weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(esc(stopName(id)), { permanent: true, direction: 'right', className: 'tip' }).addTo(layers.route);
+    for (const id of [ids[0], ids.at(-1)]) L.circleMarker(net.stops[id].c, { radius: 7, color: '#1b1f24', weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(esc(stopName(id)), { permanent: ends2.includes(id), direction: id === ends2[1] ? 'left' : 'right', className: 'tip' }).addTo(layers.route);
   }
   if (ends.to.street && !ends.to.far) seg([net.stops[lastStop(j)].c, ends.to.c], foot);
   layers.fit = L.latLngBounds(all);
-  if (document.body.dataset.view === 'map') map.fitBounds(layers.fit, { padding: [40, 40], animate: false });
+  fitRoute();
+}
+/** Zoom to the trip once, then leave the map where the person puts it. */
+function fitRoute() {
+  const j = result?.journeys?.[open], id = j && ends.from.key + ends.to.key + key(j);
+  if (!j || !layers.fit || id === fitted || document.body.dataset.view !== 'map') return;
+  fitted = id;
+  map.fitBounds(layers.fit, { padding: [40, 40], maxZoom: 15, animate: false });
 }
 /** Follow the drawn track between two stations where the feed has it. */
 function trace(line, ids) {
-  const pts = ids.map((s) => net.stops[s].c);
-  if (line === 'EKS') { // same track as KLIA Transit
-    const full = net.patterns.find((p) => p.line === 'TRN' && p.stops.includes(ids[0]) && p.stops.indexOf(ids.at(-1)) > p.stops.indexOf(ids[0]));
-    return full ? full.stops.slice(full.stops.indexOf(ids[0]), full.stops.indexOf(ids.at(-1)) + 1).map((s) => net.stops[s].c) : pts;
-  }
+  const pass = (a, b) => { const v = net.via[[a, b].sort().join('|')]; return !v ? [a, b] : v[0] === a ? v : [...v].reverse(); };
+  const pts = (net.lines[line].freq ? ids : ids.slice(1).flatMap((x, i) => pass(ids[i], x).slice(i ? 1 : 0))).map((s) => net.stops[s].c);
   if (!net.lines[line].freq) return pts;
   const path = net.lines[line].path[0], near = (c) => path.reduce((b, p, i) => { const d = metres(p, c); return d < b[1] ? [i, d] : b; }, [0, Infinity]);
   const [a, da] = near(pts[0]), [b, db] = near(pts.at(-1));
@@ -301,7 +353,7 @@ function drawTrains() {
 function view(v) {
   document.body.dataset.view = v;
   document.querySelectorAll('.tabs [data-go], .dock [data-go]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.go === (v === 'plan' && b.closest('.tabs') ? 'status' : v))));
-  if (v === 'map') { initMap(); map?.invalidateSize(); if (layers.fit && result?.journeys?.length) map.fitBounds(layers.fit, { padding: [40, 40], animate: false }); }
+  if (v === 'map') { initMap(); map?.invalidateSize(); if (map) fitRoute(); }
   if (matchMedia('(max-width:860px)').matches) scrollTo(0, 0);
 }
 
@@ -331,13 +383,15 @@ async function refresh() {
 function replan() {
   if (!result) return;
   const opened = [...document.querySelectorAll('#results details')].map((d) => d.open);
-  plan();
+  plan(result.journeys[open] && key(result.journeys[open]));
   document.querySelectorAll('#results details').forEach((d, i) => { d.open = !!opened[i]; });
 }
 async function start() {
-  try { const r = await fetch('data/network.json'); if (!r.ok) throw new Error(r.status); net = await r.json(); }
+  const load = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(r.status); return r.json(); };
+  let table;
+  try { [net, table] = await Promise.all([load('data/network.json'), load('data/fares.json')]); }
   catch { return say('The timetable didn’t load. Check your connection and reload the page.'); }
-  planner = new Planner(net);
+  planner = new Planner(net); fares = new Fares(net, table);
   for (const p of net.patterns) for (const t of p.trips ?? []) trips[t.id] = { p, t };
   const now = myNow();
   $('#date').value = now.date; $('#time').value = `${String(Math.floor(now.sec / 3600)).padStart(2, '0')}:${String(Math.floor(now.sec / 60) % 60).padStart(2, '0')}`;
@@ -346,7 +400,7 @@ async function start() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.go) view(b.dataset.go);
-    else if (b.dataset.trip) { open = +b.dataset.trip; render(); }
+    else if (b.dataset.trip) { open = +b.dataset.trip; render(); $('.trip.open').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
     else if (b.dataset.skip) { skipped.add(b.dataset.skip); open = 0; plan(); }
     else if ('reset' in b.dataset) { skipped.clear(); plan(); }
     else if ('include' in b.dataset) { result.down.forEach((l) => included.add(l)); plan(); }

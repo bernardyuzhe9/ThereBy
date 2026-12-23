@@ -52,7 +52,7 @@ export class Planner {
   }
 
   /** RAPTOR: earliest arrival for each number of trains. from/to are [{id, t}] with access times in seconds. */
-  search(from, to, date, start, { avoid = new Set(), booked = false } = {}) {
+  search(from, to, date, start, { avoid = new Set(), booked = false, skip = null } = {}) {
     const { patterns, lines } = this.net, best = {}, goal = new Map(to.map((x) => [x.id, x.t]));
     let marked = new Map(), goalBest = Infinity;
     const found = [];
@@ -71,6 +71,7 @@ export class Planner {
         let on = null;
         for (let i = first; i < p.stops.length; i++) {
           const s = p.stops[i];
+          if (skip?.has(s)) continue;
           if (on) {
             const time = on.trip ? on.trip.arr[i] : on.origin + p.arr[i];
             if (time < (best[s]?.time ?? Infinity) && time < goalBest) {
@@ -148,7 +149,7 @@ export class Planner {
         const quick = rank(this.searchDay(from, to, day, t, { avoid, booked: true }))[0];
         if (quick && quick.end < lead.end - 2700) js.push(quick);
       }
-      js = tidy(js);
+      js = this.withSaver(tidy(js), (o) => this.searchDay(from, to, day, t, { ...o, avoid: new Set([...avoid, 'EKS']), booked }));
       if (d) js = js.map((j) => { // Start the clock when it is worth leaving, not at 4.30 am.
         const r = j.rides[0], go = r.dep - (r.headway ? r.headway / 2 : 0) - ENTER - j.access;
         return { ...j, start: Math.max(j.start, go), legs: j.legs.map((l) => l === r ? { ...l, ready: Math.max(l.ready, go + ENTER + j.access) } : l) };
@@ -174,11 +175,21 @@ export class Planner {
             const k = this.search(from, to, base, u, { avoid: new Set([...avoid, line]), booked }).filter((j) => j.end <= limit);
             if (k.length) { js.push(...k); break; }
           }
-        js = tidy(js, true).map((j) => ({ ...j, date: base }));
+        js = this.withSaver(tidy(js, true), (o) => {
+          for (let u = t; u > Math.max(4 * 3600, t - 7200); u -= 300) { const k = this.search(from, to, base, u, { ...o, avoid: new Set([...avoid, 'EKS']), booked }).filter((j) => j.end <= limit); if (k.length) return k; }
+          return [];
+        }).map((j) => ({ ...j, date: base }));
         return { journeys: early ? js.map((j) => shift(j, -DAY, date)) : js, date };
       }
     }
     return { journeys: [] };
+  }
+
+  /** Airport trains cost far less from Putrajaya, which the MRT reaches, so offer that slower route too. */
+  withSaver(js, find) {
+    if (!js[0]?.rides.some((r) => { const l = this.net.patterns[r.pattern].stops; return ['EKS', 'TRN'].includes(r.line) && CITY.has(l[r.i]) !== CITY.has(l[r.j]); })) return js;
+    const best = rank(find({ skip: CITY }))[0];
+    return best && best.end - best.start < 4 * 3600 ? [...js.filter((j) => key(j) !== key(best)).slice(0, 3), { ...best, saver: true }] : js;
   }
 
   /** Is this line in its operating hours, and how often does it run right now? */
@@ -209,15 +220,16 @@ const shift = (j, by, date) => {
   return { ...j, date, start: j.start + by, end: j.end + by, legs, rides: legs.filter((l) => l.type === 'ride') };
 };
 // A change is worth avoiding unless it saves more than a couple of minutes.
+const CITY = new Set(['ERL1', 'ERL2']); // KL Sentral and Bandar Tasik Selatan airport platforms
+export const key = (j) => j.rides.map((r) => r.line).join('>');
 const cost = (j) => j.end + 150 * j.changes;
 const rank = (js) => [...js].sort((a, b) => cost(a) - cost(b));
 function tidy(js, latest) {
   const seen = new Set(), out = [];
   const order = latest ? [...js].sort((a, b) => (b.start - 150 * b.changes) - (a.start - 150 * a.changes)) : rank(js);
   for (const j of order) {
-    const key = j.rides.map((r) => r.line).join('>');
-    if (seen.has(key)) continue;
-    seen.add(key);
+    if (seen.has(key(j))) continue;
+    seen.add(key(j));
     const lead = out[0];
     if (lead && (j.end - j.start) > (lead.end - lead.start) * 1.6 + 600) continue;
     out.push(j);
