@@ -37,7 +37,7 @@ export class Fares {
       if (g && op && g.op === op && (op === 'rapid' ? this.inside(g.to, a) : g.to === a)) g.to = b;
       else groups.push({ op, line: r.line, from: a, to: b });
     }
-    const parts = groups.map((g) => ({ label: g.op ? NAMES[g.op] : line(this.net, g.line), op: g.op, from: g.from, to: g.to, ...(g.op && this.one(g.op, g.from, g.to, journey.date)) })).map((p) => ({ rm: null, ...p }));
+    const parts = groups.map((g) => ({ label: g.op ? NAMES[g.op] : line(this.net, g.line), id: g.op ? null : g.line, op: g.op, from: g.from, to: g.to, ...(g.op && this.one(g.op, g.from, g.to, journey.date)) })).map((p) => ({ rm: null, ...p }));
     const known = parts.filter((p) => p.rm !== null);
     return { parts, total: Math.round(known.reduce((a, p) => a + p.rm, 0) * 100) / 100, approx: parts.some((p) => p.approx), partial: known.length < parts.length };
   }

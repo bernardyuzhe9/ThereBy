@@ -1,3 +1,4 @@
+import { t, lang, LOCALE } from './i18n.js';
 // All times are Malaysian (UTC+8, no daylight saving), whatever the device is set to.
 const OFF = 8 * 3600e3;
 export function myNow(ms = Date.now()) {
@@ -12,10 +13,10 @@ export function clock(sec) {
 }
 export function span(sec) {
   const m = Math.max(1, Math.round(sec / 60));
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`;
+  return t(m < 60 ? '{m} min' : m % 60 ? '{h} hr {m} min' : '{h} hr', { h: Math.floor(m / 60), m: m < 60 ? m : m % 60 });
 }
 export function dayLabel(date, today) {
-  if (date === today) return 'today';
-  if (date === addDays(today, 1)) return 'tomorrow';
-  return new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  if (date === today) return t('today');
+  if (date === addDays(today, 1)) return t('tomorrow');
+  return new Date(date + 'T00:00:00Z').toLocaleDateString(LOCALE[lang], { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }

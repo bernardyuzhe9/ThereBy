@@ -188,6 +188,24 @@ export class Planner {
     return { journeys: [] };
   }
 
+  /**
+   * First and last sensible times to set off on a service day (which runs past midnight), in seconds.
+   * `last` allows for the longest wait at every change, not the average one, so it is safe to rely on.
+   */
+  bounds(from, to, date, avoid = new Set()) {
+    if (from.some((a) => to.some((b) => a.id === b.id))) return null;
+    const opt = { avoid, booked: this.needsBooking(from, to) }, look = (t) => this.search(from, to, date, t, opt);
+    let early = rank(look(4.5 * 3600))[0];
+    if (!early && !opt.booked) { opt.booked = true; early = rank(look(4.5 * 3600))[0]; }
+    if (!early) return null;
+    const r = early.rides[0], first = Math.max(4.5 * 3600, r.dep - (r.headway ? r.headway / 2 : 0) - ENTER - early.access);
+    let t = 28 * 3600, js = [];
+    while (t > first && !(js = look(t)).length) t -= 600;
+    for (let u = t + 540; u > t; u -= 60) { const k = look(u); if (k.length) { js = k; t = u; break; } }
+    const slack = Math.min(...js.map((j) => j.rides.reduce((n, x) => n + (x.headway ?? 0) / 2, 0)));
+    return { first, last: Math.max(first, Math.floor((t - slack) / 300) * 300) };
+  }
+
   /** Airport trains cost far less from Putrajaya, which the MRT reaches, so offer that slower route too. */
   withSaver(js, find) {
     if (!js[0]?.rides.some((r) => { const l = this.net.patterns[r.pattern].stops; return ['EKS', 'TRN'].includes(r.line) && CITY.has(l[r.i]) !== CITY.has(l[r.j]); })) return js;

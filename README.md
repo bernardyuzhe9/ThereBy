@@ -5,6 +5,10 @@
 - **Lines:** MRT, LRT (including Shah Alam), Monorail, BRT Sunway, KTM (Komuter, ETS, Intercity), KLIA Ekspres and KLIA Transit
 - **Leave now, leave at, or arrive by** any time
 - **Choose your line:** at a station with several lines, pick the colour you want to start or arrive on
+- **First and last trips**, with a warning when the last train is close
+- **Home, Work, saved and recent trips**, kept in your browser only
+- **Share** your arrival time and a link
+- **English, Bahasa Melayu and Chinese**
 - **Station count** for every train and the whole trip
 - **Stops along the way:** up to four, with how long you'll stay at each, and one total time and cost
 - **Any starting point:** a station, a mall or street, or your current location, with walking time included
