@@ -60,6 +60,15 @@
   <div class="field"><label class="cap" for="spot-place" data-t>Station or place</label><input id="spot-place" type="text" role="combobox" aria-expanded="false" aria-controls="spot-place-list" aria-autocomplete="list" placeholder="Station or place" enterkeyhint="search"><ul id="spot-place-list" role="listbox" aria-label="Suggestions" hidden></ul></div>
   <p class="lead" data-t>Kept on this phone or computer only.</p>
   <div class="spot-end"><button class="link" type="button" id="spot-remove" data-t>Remove</button><button class="solid" type="button" id="spot-close" data-t>Close</button></div></dialog>
+<dialog class="sheet" id="locate" aria-labelledby="locate-title"><h2 id="locate-title" data-t>Start from where you are?</h2>
+  <p data-t>Allow your location and ThereBy finds the nearest stations for you.</p>
+  <p class="lead" data-t>Your exact location stays on this phone or computer. It is never saved.</p>
+  <div class="spot-end"><button class="link" type="button" id="locate-no" data-t>Not now</button><button class="solid" type="button" id="locate-yes" autofocus data-t>Allow location</button></div></dialog>
+<dialog class="sheet" id="locate-help" aria-labelledby="help-title"><h2 id="help-title" data-t>Location is turned off</h2>
+  <p><b>iPhone</b><br><span data-t>Open Settings, then Privacy and Security, Location Services, Safari Websites, and choose While Using the App.</span></p>
+  <p><b>Android</b><br><span data-t>In Chrome, tap the icon beside the web address, then Permissions, and turn on Location.</span></p>
+  <p class="lead" data-t>If you opened this page inside another app, open it in Safari or Chrome instead.</p>
+  <div class="spot-end"><button class="solid" type="button" id="locate-ok" data-t>OK</button></div></dialog>
 <button id="update" type="button" hidden data-t>New version ready. Tap to update.</button>
 <p id="toast" role="status" hidden></p>
 <noscript><p class="msg">ThereBy needs JavaScript to work out your trip.</p></noscript>

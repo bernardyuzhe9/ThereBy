@@ -55,6 +55,6 @@ A GitHub Action refreshes timetables every night and deploys to GitHub Pages. To
 
 ## Privacy
 
-There are no accounts or trackers. Place searches go to OpenStreetMap's Nominatim. Your location is worked on in your browser and never put in the link. The map loads its tiles from OpenStreetMap for the area you view.
+There are no accounts or trackers. Place searches go to OpenStreetMap's Nominatim. If you allow it, ThereBy finds your location when you open it. The exact position is worked on in your browser, never saved and never put in the link. The map loads its tiles from OpenStreetMap for the area you view.
 
 Not affiliated with Rapid KL, KTMB or ERL. Code is MIT licensed; Leaflet (BSD-2-Clause) and Mona Sans (OFL) are bundled in `vendor/`.

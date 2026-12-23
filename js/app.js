@@ -91,12 +91,43 @@ function streetPlace(name, c) {
   return { ...p, far: { name: best.name, km: near[0].d / 1000 }, stops: best.ids.map((id) => ({ id, t: 0 })) };
 }
 const unpack = (p) => { if (p?.id) { const s = net.stations.find((x) => x.ids.includes(p.id)); return s ? onLine(stationPlace(s), p.line) : null; } return p ? streetPlace(p.n, p.c) : null; };
-function useHere(which) {
-  if (!navigator.geolocation) return say(t('This browser can’t share your location. Type a station instead.'));
-  say(t('Finding you…'));
-  navigator.geolocation.getCurrentPosition((p) => setEnd(which, { ...streetPlace(t('My location'), [p.coords.latitude, p.coords.longitude]), here: true }),
-    () => say(t('Couldn’t get your location. Allow it in your browser, or type a station.')), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+// ---------- Your location ----------
+let locating = 0, hereAt = 0;
+const herePref = (v) => { try { if (v) localStorage.setItem('thereby.here', v); return localStorage.getItem('thereby.here'); } catch { return null; } };
+/** `quiet`: nobody tapped for this, so never interrupt, and never replace a place chosen meanwhile. */
+function useHere(which, quiet) {
+  if (!navigator.geolocation) return quiet || locateHelp();
+  const turn = ++locating;
+  if (!quiet) say(t('Finding you…'));
+  navigator.geolocation.getCurrentPosition((p) => {
+    herePref('yes');
+    if (turn !== locating) return;
+    const input = $('#' + which);
+    if (!input || (quiet && (ends[which] ? !ends[which].here : input.value.trim()))) return;
+    const c = [p.coords.latitude, p.coords.longitude], old = ends[which];
+    hereAt = Date.now();
+    if (quiet && old?.here && metres(old.c, c) < 150) return;
+    const place = { ...streetPlace(t('My location'), c), here: true };
+    setEnd(which, place);
+    if (p.coords.accuracy > 1000) toast(t('Your phone gave only a rough location. Check the starting station.'));
+    else if (!place.far) toast(t('Found you near {x}.', { x: stopName(place.stops[0].id) }));
+  }, (e) => {
+    if (turn !== locating) return;
+    if (!quiet) say('');
+    if (e.code === 1) { herePref('no'); if (!quiet) locateHelp(); }
+    else if (!quiet) say(t('Couldn’t find you. Check that location is on, then try again, or type a station.'));
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
+/** On opening: use the location if it is already allowed, otherwise ask once. */
+async function offerHere() {
+  if (!navigator.geolocation || ends.from) return;
+  let state = 'prompt';
+  try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { /* older browsers: ask */ }
+  if (ends.from || $('#from').value.trim()) return;
+  if (state === 'granted') { if (herePref() !== 'no') useHere('from', true); }
+  else if (state === 'prompt') { if (herePref() === 'yes') useHere('from', true); else if (!herePref() && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input')) $('#locate').showModal(); }
+}
+function locateHelp() { $('#locate-help').showModal(); }
 function setEnd(which, place) {
   if (which === 'spot-place') return setSpot(place);
   ends[which] = place;
@@ -144,6 +175,7 @@ function newTrip() {
   while (stops.length) stops.pop().off();
   for (const k of ['from', 'to']) { ends[k] = null; $('#' + k).value = ''; }
   included.clear(); skipped.clear(); nameStops(); showLines(); edited(); scrollTo(0, 0);
+  if (herePref() === 'yes') useHere('from', true);
 }
 // Home and Work
 let spot = 'home';
@@ -496,7 +528,7 @@ function render() {
   let html = result?.down?.length ? downNote() : '';
   if (skipped.size) html += `<div class="note"><p>${t('Avoiding {x}.', { x: esc([...skipped].map(short).join(', ')) })}</p><button class="link" type="button" data-reset>${t('Use all lines again')}</button></div>`;
   if (result?.failed && order().some((k) => ends[k]?.line)) html += `<div class="note"><p>${t('Try a different colour, or let ThereBy choose.')}</p><button class="link" type="button" data-anyline>${t('Use any line')}</button></div>`;
-  if (!result && net && !order().some((k) => ends[k])) html += welcome();
+  if (!result && net && !ends.to) html += welcome();
   if (ps.length && !result.failed) html += actions();
   if (many && !result.failed) html += whole();
   ps.forEach((p, i) => {
@@ -660,6 +692,7 @@ function changeLang(l) {
   translate();
   if (!net) return;
   for (const x of stops) { const f = $('#' + x.id).parentElement; f.querySelector('.stay span').textContent = t('Stay for'); f.querySelectorAll('option').forEach((o) => { o.textContent = stayText(+o.value); }); }
+  for (const [k, p] of Object.entries(ends)) if (p?.here) $('#' + k).value = p.name = t('My location');
   nameStops(); showLines(); if (chosen.date) showChosen(); renderStatus(); drawTrains(); result ? replan() : render();
 }
 
@@ -693,7 +726,7 @@ async function checkVersion() {
     const r = await fetch(`version.txt?t=${checked}`, { cache: 'no-store' }), latest = r.ok ? (await r.text()).trim() : BUILD;
     if (latest === BUILD || !/^[\w-]+$/.test(latest)) return;
     // Nothing on screen to lose: update quietly, once. Otherwise ask.
-    if (!Object.values(ends).some(Boolean) && !$('#spot').open && document.activeElement === document.body && sessionStorage.getItem('thereby.updated') !== latest) { sessionStorage.setItem('thereby.updated', latest); update(); }
+    if (!Object.values(ends).some((p) => p && !p.here) && !document.querySelector('dialog[open]') && document.activeElement === document.body && sessionStorage.getItem('thereby.updated') !== latest) { sessionStorage.setItem('thereby.updated', latest); update(); }
     else $('#update').hidden = false;
   } catch { /* offline: try again later */ }
 }
@@ -741,6 +774,9 @@ async function start() {
     else if (b.dataset.editSpot) editSpot(b.dataset.editSpot);
     else if (b.dataset.goSpot) { setEnd('to', unpack(saved.read()[b.dataset.goSpot])); if (!ends.from) $('#from').focus(); }
     else if (b.id === 'spot-remove') { saved.write({ ...saved.read(), [spot]: null }); $('#spot').close(); render(); }
+    else if (b.id === 'locate-yes') { $('#locate').close(); useHere('from'); }
+    else if (b.id === 'locate-no') { herePref('no'); $('#locate').close(); }
+    else if (b.id === 'locate-ok') $('#locate-help').close();
     else if (b.id === 'spot-close') $('#spot').close();
     else if ('save' in b.dataset) { const x = currentTrip(); if (x && !saved.write(saved.toggle(saved.read(), x))) toast(t('Couldn’t save on this browser.')); render(); $('[data-save]')?.focus({ preventScroll: true }); }
     else if ('share' in b.dataset) share();
@@ -759,9 +795,16 @@ async function start() {
   const typed = ['from', 'to'].filter((k) => $('#' + k).value.trim()); // typed while the timetable was loading
   loadUrl(); nameStops(); view(matchMedia('(max-width:860px)').matches ? 'plan' : 'map'); renderStatus(); fresh = true; plan();
   for (const k of typed) if (!ends[k] && document.activeElement === $('#' + k)) $('#' + k).dispatchEvent(new Event('input'));
+  offerHere();
   refresh(); checkVersion();
   $('#update').addEventListener('click', update);
   setInterval(() => { refresh(); if (!document.hidden) checkVersion(); }, 60e3);
-  document.addEventListener('visibilitychange', () => { refresh(); if (!document.hidden) checkVersion(); });
+  document.addEventListener('visibilitychange', () => {
+    refresh();
+    if (document.hidden) return;
+    checkVersion();
+    // Back after a while: you may have moved.
+    if (ends.from?.here && Date.now() - hereAt > 180e3) useHere('from', true);
+  });
 }
 start();
