@@ -51,9 +51,12 @@ export class Planner {
     return best;
   }
 
-  /** RAPTOR: earliest arrival for each number of trains. from/to are [{id, t}] with access times in seconds. */
+  /**
+   * RAPTOR: earliest arrival for each number of trains. from/to are [{id, t, line?}] with access times in seconds.
+   * A line on `from` must be the first one ridden; a line on `to` must be the last.
+   */
   search(from, to, date, start, { avoid = new Set(), booked = false, skip = null } = {}) {
-    const { patterns, lines } = this.net, best = {}, goal = new Map(to.map((x) => [x.id, x.t]));
+    const { patterns, lines } = this.net, best = {}, goal = new Map(to.map((x) => [x.id, x.t])), firstLine = from[0].line, lastLine = to[0].line;
     let marked = new Map(), goalBest = Infinity;
     const found = [];
     for (const { id, t } of from) { const time = start + t + ENTER; if (!(best[id]?.time <= time)) { best[id] = { time, access: t }; marked.set(id, best[id]); } }
@@ -67,12 +70,12 @@ export class Planner {
       const next = new Map(), rode = [];
       for (const [pi, first] of queue) {
         const p = patterns[pi], line = lines[p.line];
-        if (avoid.has(p.line) || (line.book && !booked)) continue;
+        if (avoid.has(p.line) || (line.book && !booked) || (round === 1 && firstLine && p.line !== firstLine)) continue;
         let on = null;
         for (let i = first; i < p.stops.length; i++) {
           const s = p.stops[i];
           if (skip?.has(s)) continue;
-          if (on) {
+          if (on && !(lastLine && p.line !== lastLine && goal.has(s))) {
             const time = on.trip ? on.trip.arr[i] : on.origin + p.arr[i];
             if (time < (best[s]?.time ?? Infinity) && time < goalBest) {
               best[s] = { time, prev: on.label, ride: { line: p.line, pattern: pi, i: on.i, j: i, dep: on.dep, arr: time, ready: on.label.time, headway: on.headway, last: on.last, trip: on.trip?.id } };
@@ -91,7 +94,7 @@ export class Planner {
         const label = next.get(s);
         for (const [b, t] of this.walks[s] ?? []) {
           const time = label.time + t;
-          if (label.ride && time < (best[b]?.time ?? Infinity)) { best[b] = { time, prev: label, walk: { from: s, to: b, t } }; next.set(b, best[b]); }
+          if (label.ride && !(lastLine && goal.has(b)) && time < (best[b]?.time ?? Infinity)) { best[b] = { time, prev: label, walk: { from: s, to: b, t } }; next.set(b, best[b]); }
         }
       }
       let win = null;
@@ -131,7 +134,7 @@ export class Planner {
 
   needsBooking(from, to) {
     const open = (l) => l.some(({ id }) => this.net.stops[id].l.some((x) => !this.net.lines[x].book));
-    return !open(from) || !open(to);
+    return !open(from) || !open(to) || [from[0], to[0]].some((x) => this.net.lines[x.line]?.book);
   }
 
   /** Up to four useful choices leaving at `sec` on `date`, best first. */
@@ -222,6 +225,8 @@ const shift = (j, by, date) => {
 // A change is worth avoiding unless it saves more than a couple of minutes.
 const CITY = new Set(['ERL1', 'ERL2']); // KL Sentral and Bandar Tasik Selatan airport platforms
 export const key = (j) => j.rides.map((r) => r.line).join('>');
+/** Stations ridden, counting the one you get off at but not the one you get on at. */
+export const stationsRidden = (j) => j.rides.reduce((n, r) => n + r.j - r.i, 0);
 const cost = (j) => j.end + 150 * j.changes;
 const rank = (js) => [...js].sort((a, b) => cost(a) - cost(b));
 function tidy(js, latest) {

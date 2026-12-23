@@ -1,4 +1,4 @@
-import { Planner, metres, walkTime, key } from './planner.js';
+import { Planner, metres, walkTime, key, stationsRidden } from './planner.js';
 import { planTrip, moment, daysApart } from './trip.js';
 import { Fares, rm } from './fares.js';
 import { fetchStatus, fetchTrains, locate } from './live.js';
@@ -88,10 +88,25 @@ function streetPlace(name, c) {
 function setEnd(which, place) {
   ends[which] = place;
   const input = $('#' + which);
-  input.value = place?.name ?? '';
+  input.value = place?.name ?? ''; if (choosing === which) choosing = null; showLines();
   if (document.activeElement === input) { input.blur(); const next = order().find((k) => !ends[k]); if (place && next) $('#' + next).focus(); } // put the phone keyboard away
   included.clear(); skipped.clear();
   edited();
+}
+/** Under a station with several lines: one button showing every colour, which opens the full list. */
+let choosing = null; // the place whose colour list is open
+function showLines() {
+  const at = document.activeElement, back = at?.closest?.('.lines') && { end: at.dataset.end, line: at.dataset.line };
+  for (const k of order()) {
+    const field = $('#' + k).parentElement, p = ends[k], ids = p && !p.street ? [...new Set(p.stops.flatMap((s) => net.stops[s.id].l))].sort((a, b) => !!net.lines[a].book - !!net.lines[b].book) : [];
+    let box = field.querySelector('.lines');
+    if (ids.length < 2) { box?.remove(); if (choosing === k) choosing = null; continue; }
+    if (!box) { box = document.createElement('div'); box.className = 'lines'; $('#' + k).after(box); }
+    const label = k === 'from' ? 'Start on' : k === 'to' ? 'Arrive on' : 'Leave on', shown = choosing === k, dot = (l) => `<i style="background:${net.lines[l].color}"></i>`;
+    box.innerHTML = `<button class="which" type="button" data-choose="${k}" aria-expanded="${shown}"><span>${label}</span>${p.line ? `${dot(p.line)}<b>${esc(short(p.line))}</b>` : `<b>any line</b><span class="dots">${ids.map(dot).join('')}</span>`}<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.500L6 8l3.500-3.500"/></svg></button>
+      ${shown ? `<div class="colours" role="group" aria-label="${label} which line">${['', ...ids].map((l) => { const on = (p.line ?? '') === l; return `<button type="button" data-end="${k}" data-line="${l}" aria-pressed="${on}"${on && l ? ` style="${paint(l)}"` : ''}>${l ? dot(l) + esc(short(l)) : 'Any line'}</button>`; }).join('')}</div>` : ''}`;
+  }
+  if (back) (choosing && $('.colours [aria-pressed=true]') || $(`[data-choose="${back.end ?? choosing}"]`) || at)?.focus?.({ preventScroll: true });
 }
 /** Something about the trip changed: forget earlier route choices and plan again. */
 function edited() { picks = []; expanded.clear(); fresh = true; plan(); }
@@ -109,7 +124,7 @@ function addStop(place = null, stay = 60, quiet = false) {
   stops.push({ id, stay, off: () => { off.abort(); el.remove(); delete ends[id]; } });
   combo(id, off.signal); nameStops();
   if (quiet) return;
-  if (place) edited(); else $('#' + id).focus();
+  if (place) { showLines(); edited(); } else $('#' + id).focus();
 }
 function dropStop(id) {
   const i = stops.findIndex((x) => x.id === id), had = ends[id];
@@ -125,8 +140,8 @@ function nameStops() {
 function reverse() {
   const ids = order(), places = ids.map((k) => ends[k]).reverse(), stays = stops.map((x) => x.stay).reverse();
   ids.forEach((k, i) => { ends[k] = places[i]; $('#' + k).value = places[i]?.name ?? ''; });
-  stops.forEach((x, i) => { x.stay = stays[i]; $(`[data-stay=${x.id}]`).value = x.stay; });
-  edited();
+  stops.forEach((x, i) => { if (ends[x.id]) delete ends[x.id].line; x.stay = stays[i]; $(`[data-stay=${x.id}]`).value = x.stay; });
+  showLines(); edited();
 }
 function combo(which, signal) {
   const input = $('#' + which), list = $(`#${which}-list`);
@@ -257,7 +272,7 @@ function plan() {
   result = { ...r, down: [...down], now, mode: r.tooLate ? 'now' : m, stays };
   for (const p of r.parts) for (const j of p.journeys) j.fare = fares.price(j);
   const f = r.failed, one = r.parts.length === 1 && places.length === 2, only = r.parts[0];
-  if (f) say(`${one ? '' : `${f.from.name} to ${f.to.name}: `}${down.size || skipped.size ? 'No route without the lines being avoided.' : result.mode === 'arrive' ? 'No train gets you there in time. Try a later time.' : 'No trains found for this trip on that day.'}`);
+  if (f) say(`${one ? '' : `${f.from.name} to ${f.to.name}: `}${places.some((p) => p.line) ? 'No route found with the line you chose.' : down.size || skipped.size ? 'No route without the lines being avoided.' : result.mode === 'arrive' ? 'No train gets you there in time. Try a later time.' : 'No trains found for this trip on that day.'}`);
   else if (one && only.same) say(only.end > only.start ? `Both are next to the same station. Walking takes about ${span(only.end - only.start)}.` : 'You’re already there: both are the same station.');
   else if (late) say('That time has already passed. This is the soonest trip from now.');
   else if (r.tooLate) say(`You can’t get there by ${clock(sec)} any more. This is the soonest you can arrive.`);
@@ -287,7 +302,7 @@ function steps(j, { from, to }) {
     const tag = line.book ? '<p class="late">Buy a ticket ahead: seats can sell out</p>' : line.premium ? '<p>Airport fare applies</p>' : '';
     html += li('', line.color, stopName(p.stops[l.i]), clock(l.dep),
       `<p><span class="chip" style="${paint(l.line)}">${esc(line.name)}</span> towards ${esc(stopName(p.stops.at(-1)))}</p><p>${when}</p>${tag}${today ? trainNote(l) : ''}
-       ${mid.length ? `<details><summary>${mid.length + 1} stops, ${span(l.arr - l.dep)}</summary><ol>${mid.map((s) => `<li>${esc(stopName(s))}</li>`).join('')}</ol></details>` : `<p>1 stop, ${span(l.arr - l.dep)}</p>`}`);
+       ${mid.length ? `<details><summary>Ride ${mid.length + 1} stations, ${span(l.arr - l.dep)}</summary><ol>${mid.map((s) => `<li>${esc(stopName(s))}</li>`).join('')}</ol></details>` : `<p class="ride">Ride 1 station, ${span(l.arr - l.dep)}</p>`}`);
     t = l.arr;
   });
   if (to.street && !to.far) html += li('foot', '', stopName(lastStop(j)), clock(t), `<p>Walk about ${span(j.egress)}</p>`);
@@ -301,11 +316,12 @@ function bar(j) {
   for (const r of j.rides) { if (r.dep > t) parts.push(['', r.dep - t]); parts.push([r.line, r.arr - r.dep]); t = r.arr; }
   if (j.end > t) parts.push(['', j.end - t]);
   const total = j.end - j.start;
-  return `<div class="bar" aria-hidden="true">${parts.map(([l, d]) => l ? `<span style="flex:${d};${paint(l)}">${d / total > 0.2 ? esc(short(l)) : ''}</span>` : `<span class="idle" style="flex:${d}"></span>`).join('')}</div>`;
+  return `<div class="bar" aria-hidden="true">${parts.map(([l, d]) => l ? `<span style="flex:${d};${paint(l)}">${d / total > Math.max(0.2, short(l).length * 0.023) ? esc(short(l)) : ''}</span>` : `<span class="idle" style="flex:${d}"></span>`).join('')}</div>`;
 }
 /** "tomorrow" and so on, for a time counted from midnight on `date`. */
 const dayOf = (date, sec) => { const d = moment(date, sec).date; return d === result.now.date ? '' : dayLabel(d, result.now.date); };
 const bigTime = (sec) => clock(sec).replace(/ (.M)$/, ' <small>$1</small>');
+const stationsText = (n) => `${n} station${n > 1 ? 's' : ''}`;
 const changesText = (n) => n ? `${n} change${n > 1 ? 's' : ''}` : 'Direct';
 const facts = (list) => `<span class="facts">${list.map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join('')}</span>`;
 
@@ -314,15 +330,15 @@ function hero(j, p, i, k) {
   return `<article class="trip open"><button type="button" data-trip="${i}:${k}" aria-expanded="true">
     <span class="lead">There${day ? ` ${esc(day)}` : ''} by</span><span class="eta">${bigTime(j.end)}</span>
     <span class="lead">Leave ${clock(j.start)} · ${about}</span>${bar(j)}
-    ${facts([['Journey', span(j.end - j.start)], ['Changes', changesText(j.changes)], ['Cost', fareText(j.fare)]])}</button>
+    ${facts([['Journey', span(j.end - j.start)], ['Stations', stationsRidden(j)], ['Changes', j.changes || 'Direct'], ['Cost', fareText(j.fare)]])}</button>
     <div class="body">${detail(j, p)}</div></article>`;
 }
 const detail = (j, p) => `${trouble(j)}${noRush(j)}<ol class="steps">${steps(j, p)}</ol>${fareTable(j)}`;
 function row(j, p, i, k, tags) {
   const many = result.parts.length > 1, on = many && k === p.open, shown = on && expanded.has(i);
   return `<article class="trip${on ? ' on' : ''}"><button type="button" data-trip="${i}:${k}" aria-expanded="${shown}">
-    <span class="head"><span><span class="lead">${tags.length ? `${esc(tags.join(', '))}: there` : 'There'} by</span><span class="eta">${clock(j.end)}</span></span>
-    <span class="dur"><b>${span(j.end - j.start)}</b> · ${changesText(j.changes).toLowerCase()}<span class="cost">${fareText(j.fare)}</span></span></span>${bar(j)}
+    <span class="head"><span>${tags.length ? `<span class="tag">${esc(tags.join(' · '))}</span>` : ''}<span class="lead">There by</span><span class="eta">${clock(j.end)}</span></span>
+    <span class="dur"><b>${span(j.end - j.start)}</b><span class="sub">${stationsText(stationsRidden(j))} · ${changesText(j.changes).toLowerCase()}</span><span class="cost">${fareText(j.fare)}</span></span></span>${bar(j)}
     ${on ? `<span class="more-info">${shown ? 'Hide steps' : 'Show steps'}</span>` : ''}</button>${shown ? `<div class="body">${detail(j, p)}</div>` : ''}</article>`;
 }
 function part(p, i) {
@@ -336,7 +352,7 @@ function part(p, i) {
   const cost = (j) => j.fare.partial ? Infinity : j.fare.total, cheap = Math.min(...js.map(cost));
   const card = (j, k) => {
     if (!many && k === p.open) return hero(j, p, i, k);
-    const tags = [k === 0 && js.length > 1 && 'Best choice', k && j.end - j.start === quick && 'Fastest', k && j.changes === few && js[0].changes > few && 'Fewest changes', k && cost(j) === cheap && cost(js[0]) > cheap && 'Cheapest'].filter(Boolean);
+    const tags = [k === 0 && js.length > 1 && 'Best choice', k && j.end - j.start === quick && js[0].end - js[0].start - quick >= 60 && 'Fastest', k && j.changes === few && js[0].changes > few && 'Fewest changes', k && k === js.findIndex((x) => cost(x) === cheap) && cost(js[0]) > cheap && 'Cheapest'].filter(Boolean);
     return row(j, p, i, k, tags);
   };
   if (!many) return html + js.map(card).join('');
@@ -350,7 +366,7 @@ function whole() {
   const fare = { total: sum.reduce((n, f) => n + f.total, 0), approx: sum.some((f) => f.approx), partial: sum.some((f) => f.partial), parts: sum.flatMap((f) => f.parts) };
   return `<article class="trip open whole"><div class="top-card"><span class="lead">There${day ? ` ${esc(day)}` : ''} by</span><span class="eta">${bigTime(z.end)}</span>
     <span class="lead">Leave ${clock(a.start)}${dayOf(a.date, a.start) ? ` ${esc(dayOf(a.date, a.start))}` : ''} · ${ps.length - 1} stop${ps.length > 2 ? 's' : ''} on the way</span>
-    ${facts([['Whole trip', span(total)], ['Travelling', span(ps.reduce((n, p) => n + p.end - p.start, 0))], ['Total cost', fareText(fare)]])}</div></article>`;
+    ${facts([['Whole trip', span(total)], ['Travelling', span(ps.reduce((n, p) => n + p.end - p.start, 0))], ['Stations', rides.reduce((n, j) => n + stationsRidden(j), 0)], ['Total cost', fareText(fare)]])}</div></article>`;
 }
 function ideas() {
   const list = [['19100', 'ERL6'], ['KJ10', '50600'], ['19100', '50600', 'KJ10']].map((ids) => ids.map((id) => net.stations.find((s) => s.ids.includes(id))?.name)).filter((n) => n.every(Boolean));
@@ -360,6 +376,7 @@ function render() {
   const box = $('#results'), ps = result?.parts ?? [], many = ps.length > 1 || (result?.failed && order().filter((k) => ends[k]).length > 2);
   let html = result?.down?.length ? downNote() : '';
   if (skipped.size) html += `<div class="note"><p>Avoiding ${esc([...skipped].map(short).join(', '))}.</p><button class="link" type="button" data-reset>Use all lines again</button></div>`;
+  if (result?.failed && order().some((k) => ends[k]?.line)) html += '<div class="note"><p>Try a different colour, or let ThereBy choose.</p><button class="link" type="button" data-anyline>Use any line</button></div>';
   if (!result && net && !order().some((k) => ends[k])) html += ideas();
   if (many && !result.failed) html += whole();
   ps.forEach((p, i) => {
@@ -491,30 +508,33 @@ function view(v) {
 // ---------- Link sharing ----------
 function saveUrl() {
   const q = new URLSearchParams();
-  for (const k of ['from', 'to']) if (ends[k]?.key.startsWith('s:')) q.set(k, ends[k].key.slice(2)); // street places stay private
-  const via = stops.filter((x) => ends[x.id]?.key.startsWith('s:')).map((x) => `${ends[x.id].key.slice(2)}.${x.stay}`);
+  for (const k of ['from', 'to']) if (ends[k]?.key.startsWith('s:')) q.set(k, ends[k].key.slice(2) + (ends[k].line ? `.${ends[k].line}` : '')); // street places stay private
+  const via = stops.filter((x) => ends[x.id]?.key.startsWith('s:')).map((x) => `${ends[x.id].key.slice(2)}.${x.stay}${ends[x.id].line ? `.${ends[x.id].line}` : ''}`);
   if (via.length) q.set('via', via.join('_'));
   history.replaceState(null, '', q.size ? '?' + q : location.pathname);
 }
+const onLine = (p, line) => p.stops.some((s) => net.stops[s.id].l.includes(line)) ? { ...p, line } : p;
 function loadUrl() {
   const q = new URLSearchParams(location.search);
-  for (const k of ['from', 'to']) { const s = net.stations.find((x) => x.ids.includes(q.get(k))); if (s) { ends[k] = stationPlace(s); $('#' + k).value = s.name; } }
+  for (const k of ['from', 'to']) { const [id, line] = (q.get(k) ?? '').split('.'), s = net.stations.find((x) => x.ids.includes(id)); if (s) { ends[k] = onLine(stationPlace(s), line); $('#' + k).value = s.name; } }
   for (const v of (q.get('via') ?? '').split('_').slice(0, MAX_STOPS)) {
-    const [id, stay] = v.split('.'), s = net.stations.find((x) => x.ids.includes(id));
-    if (s) addStop(stationPlace(s), STAYS.some(([m]) => m === +stay) ? +stay : 60, true);
+    const [id, stay, line] = v.split('.'), s = net.stations.find((x) => x.ids.includes(id));
+    if (s) addStop(onLine(stationPlace(s), line), STAYS.some(([m]) => m === +stay) ? +stay : 60, true);
   }
+  showLines();
 }
 
 // ---------- Start ----------
 async function refresh() {
   if (document.hidden) return;
   const before = JSON.stringify(live?.lines);
+  if (result && Math.abs(myNow().sec - result.now.sec) > 20) replan(); // time has moved on, whatever the feeds say
   // Each source updates the page as soon as it answers; neither waits for the other.
   await Promise.all([
     fetchStatus().then((v) => { live = v; liveError = false; }, () => { liveError = true; }).then(() => { renderStatus(); if (JSON.stringify(live?.lines) !== before) replan(); }),
     fetchTrains().then((v) => { trains = v; trainsError = false; }, () => { trains = null; trainsError = true; }).then(() => { renderStatus(); drawTrains(); }),
   ]);
-  if (mode() === 'now' || trains) replan();
+  replan();
 }
 /** Recalculate without disturbing what the person has open. */
 function replan() {
@@ -549,13 +569,16 @@ async function start() {
       plan();
       document.querySelectorAll(many ? '.part' : '.trip.open')[many ? i : 0]?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
+    else if (b.dataset.end) { ends[b.dataset.end].line = b.dataset.line || undefined; choosing = null; showLines(); edited(); }
+    else if (b.dataset.choose) { choosing = choosing === b.dataset.choose ? null : b.dataset.choose; showLines(); }
+    else if ('anyline' in b.dataset) { for (const k of order()) if (ends[k]) delete ends[k].line; showLines(); edited(); }
     else if (b.dataset.drop) dropStop(b.dataset.drop);
     else if (b.id === 'add') addStop();
     else if (b.dataset.idea) {
       const [a, ...rest] = b.dataset.idea.split(' ').map((id) => stationPlace(net.stations.find((s) => s.ids.includes(id)))), to = rest.pop();
       while (stops.length) stops.pop().off();
       for (const [k, v] of [['from', a], ['to', to]]) { ends[k] = v; $('#' + k).value = v.name; }
-      rest.forEach((v) => addStop(v, 60, true)); nameStops(); edited(); scrollTo(0, 0);
+      rest.forEach((v) => addStop(v, 60, true)); nameStops(); showLines(); edited(); scrollTo(0, 0);
     }
     else if (b.dataset.skip) { skipped.add(b.dataset.skip); edited(); }
     else if ('reset' in b.dataset) { skipped.clear(); plan(); }

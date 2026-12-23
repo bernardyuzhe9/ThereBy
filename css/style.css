@@ -26,7 +26,7 @@ h2{font-weight:600;font-size:18px;line-height:1.3;letter-spacing:-.01em;margin:0
 
 /* The itinerary: places threaded on one line */
 .ask{background:var(--card);border-radius:var(--r);padding:8px 16px 16px;box-shadow:var(--lift)}
-.ends{position:relative;padding-right:52px}
+.ends{position:relative;padding-right:52px}.ends:has(.colours) .swap{display:none}
 .field{position:relative;padding-left:30px;scroll-margin-top:8px}
 .field+.field{background:linear-gradient(var(--line),var(--line)) 38px 0/100% 1px no-repeat}
 .field::before{box-sizing:border-box}
@@ -37,9 +37,13 @@ h2{font-weight:600;font-size:18px;line-height:1.3;letter-spacing:-.01em;margin:0
 .field input{width:100%;height:72px;padding:27px 48px 8px 8px;border:0;border-radius:12px;background:none;font-size:19px;font-weight:500;letter-spacing:-.01em;text-overflow:ellipsis}
 .field input::placeholder{color:var(--ink-2);font-weight:400;opacity:1}.field input:focus{outline:2px solid var(--focus);outline-offset:-3px}
 .here,.drop{position:absolute;right:0;top:14px;width:44px;height:44px;border:0;background:none;color:var(--ink-2);display:grid;place-items:center;border-radius:50%}
-.swap{position:absolute;right:-4px;top:50%;translate:0 -50%;width:44px;height:44px;border:0;background:var(--soft);border-radius:50%;display:grid;place-items:center;transition:background .2s}
+.swap{position:absolute;z-index:2;right:-4px;top:50%;translate:0 -50%;width:44px;height:44px;border:0;background:var(--soft);border-radius:50%;display:grid;place-items:center;transition:background .2s}
 .stay{white-space:nowrap;display:flex;align-items:center;gap:10px;margin:-6px 0 14px 8px;color:var(--ink-2);font-size:15px}
 .stay select{-webkit-appearance:none;appearance:none;min-height:44px;padding:0 36px 0 16px;border:0;border-radius:22px;font-weight:500;color:var(--ink);background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808992' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M2.500 4.500L6 8l3.500-3.500'/%3E%3C/svg%3E") right 14px center/12px no-repeat}
+.lines{margin:-10px 0 8px 8px}.which{display:flex;align-items:center;gap:7px;min-height:44px;max-width:100%;padding:0;border:0;background:none;color:var(--ink-2);font-size:15px;white-space:nowrap;border-radius:8px}
+.which b{font-weight:500;color:var(--ink)}.which svg{flex:none;transition:rotate .2s}.which[aria-expanded=true] svg{rotate:180deg}.lines i{flex:none;width:12px;height:12px;border-radius:50%}.dots{display:flex;gap:3px;margin-left:2px}.dots i{width:10px;height:10px}
+.colours{display:flex;flex-wrap:wrap;gap:6px;margin:2px -44px 8px 0}.colours button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border:0;border-radius:22px;background:var(--soft);font-weight:500;font-size:15px;white-space:nowrap}
+.colours [aria-pressed=true]{background:var(--ink);color:var(--card)}.colours [aria-pressed=true] i{background:currentColor!important}
 .add{display:flex;align-items:center;gap:9px;min-height:44px;margin:0 0 10px;padding:0 8px 0 0;border:0;background:none;font-weight:500;color:var(--ink-2);border-radius:10px}
 @media(hover:hover){.add:hover,.here:hover,.drop:hover{color:var(--ink)}.swap:hover{background:var(--line)}.ideas button:hover b,.fine a:hover{text-decoration:underline}.trip:not(.open)>button:hover{background:var(--soft)}}
 [role=listbox]{position:absolute;z-index:1200;left:0;right:-52px;top:70px;margin:0;padding:8px;list-style:none;background:var(--card);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 24px 56px -12px #0006;max-height:min(360px,50vh);overflow:auto}
@@ -76,7 +80,7 @@ h2{font-weight:600;font-size:18px;line-height:1.3;letter-spacing:-.01em;margin:0
 .eta{display:block;font-weight:500;font-stretch:108%;font-size:25px;line-height:1.25;letter-spacing:-.02em}
 .open .eta{margin:4px 0 8px;font-weight:300;font-stretch:118%;font-size:clamp(56px,19vw,84px);line-height:1;letter-spacing:-.055em;white-space:nowrap}.open .eta small{font-size:.32em;font-weight:400;letter-spacing:0;margin-left:-.1em}
 .dur{color:var(--ink-2);font-size:15px;text-align:right}.dur b{font-weight:600;color:var(--ink)}
-.cost{display:block;font-weight:600;font-size:17px;color:var(--ink)}
+.sub{display:block}.dur{flex:none;white-space:nowrap}.tag{display:block;width:fit-content;margin-bottom:6px;padding:2px 9px;border-radius:7px;background:var(--soft);font-weight:600;font-size:13px}.cost{display:block;font-weight:600;font-size:17px;color:var(--ink)}
 .facts{display:flex;justify-content:space-between;gap:16px;margin-top:20px;padding-top:16px;border-top:1px solid var(--sign-line)}
 .facts small{display:block;color:var(--sign-2);font-size:13px}.facts b{display:block;font-weight:500;font-size:18px;line-height:1.3;letter-spacing:-.01em}.facts>span:last-child{text-align:right}
 .bar{display:flex;gap:3px;height:28px;margin-top:16px}.bar span{display:grid;place-items:center;min-width:8px;border-radius:7px;overflow:hidden;font-weight:600;font-stretch:88%;font-size:13px;line-height:1;white-space:nowrap}
@@ -99,7 +103,7 @@ h2{font-weight:600;font-size:18px;line-height:1.3;letter-spacing:-.01em;margin:0
 .steps>li::after{content:"";position:absolute;left:2px;top:4px;width:16px;height:16px;border-radius:50%;background:var(--card);border:4px solid var(--c,var(--ink-2))}
 .row{display:flex;justify-content:space-between;gap:12px}.row b{font-weight:600;font-size:17px;line-height:1.4;letter-spacing:-.01em}.row time{white-space:nowrap;font-weight:500}
 .steps p{margin:4px 0 0;color:var(--ink-2);font-size:15px}.steps p.live{color:var(--ok);font-weight:500}.steps p.late{color:var(--warn);font-weight:500}
-.steps details{color:var(--ink-2);font-size:15px}.steps summary{cursor:pointer;padding:11px 0}.steps details ol{margin:0;padding-left:18px}
+.steps details{color:var(--ink-2);font-size:15px}.steps summary{cursor:pointer;padding:11px 0}.steps summary,.steps p.ride{color:var(--ink);font-weight:500}.steps details ol{margin:0;padding-left:18px}
 .fare{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}.fare h3{margin:0 0 6px;font-weight:600;font-size:17px}.fare dl{margin:0}
 .fare dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0}.fare dt small{display:block;color:var(--ink-2);font-size:14px}.fare dd{margin:0;font-weight:600;white-space:nowrap}
 .fare .sum{border-top:1px solid var(--line);font-weight:600}.fare p{margin:10px 0 0;color:var(--ink-2);font-size:14px}

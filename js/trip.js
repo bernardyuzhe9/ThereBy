@@ -7,6 +7,9 @@ export const daysApart = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 
 /** A second count that may run past midnight (or before it) as a real date and time. */
 export const moment = (date, sec) => { const d = Math.floor(sec / DAY); return { date: addDays(date, d), sec: sec - d * DAY }; };
 
+/** A place's line is the one to leave it on, or for the last place the one to arrive on. */
+const on = ({ stops, line }) => line ? stops.map((x) => ({ ...x, line })) : stops;
+
 /**
  * places: from, stops…, to. stays[i]: seconds to spend at places[i + 1] before going on.
  * avoid({date, sec}) gives the lines to leave out at that time; picks[i] is the route chosen for part i.
@@ -18,7 +21,7 @@ export function planTrip(planner, places, stays, { mode, date, sec, now, avoid =
   for (let c = 0; c < n; c++) {
     const i = back ? n - 1 - c : c, from = places[i], to = places[i + 1];
     if (c) t = back ? moment(parts[0].date, parts[0].start - stays[i]) : moment(parts.at(-1).date, parts.at(-1).end + stays[i - 1]);
-    const r = planner[back ? 'arrive' : 'depart'](from.stops, to.stops, t.date, t.sec, avoid(t));
+    const r = planner[back ? 'arrive' : 'depart'](on(from), i === n - 1 ? on(to) : to.stops, t.date, t.sec, avoid(t));
     const street = from.street || to.street;
     const part = { from, to, asked: t.sec, date: t.date, ...r, open: 0, direct: street ? walkTime(from.c, to.c) : planner.neighbours(from.stops, to.stops) };
     if (r.same) {
