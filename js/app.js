@@ -1,7 +1,7 @@
 import { Planner, metres, walkTime, key } from './planner.js';
 import { Fares, rm } from './fares.js';
 import { fetchStatus, fetchTrains, locate } from './live.js';
-import { myNow, clock, span, dayLabel } from './time.js';
+import { myNow, addDays, clock, span, dayLabel } from './time.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -164,22 +164,60 @@ function combo(which) {
 // ---------- Planning ----------
 const mode = () => $('input[name=mode]:checked').value;
 function say(text) { $('#msg').textContent = text ?? ''; $('#msg').hidden = !text; }
+// The last complete date and time chosen. A half-typed or cleared box never changes the trip.
+const chosen = { date: '', time: '', own: false };
+const hhmm = (sec) => `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}`;
+const toSec = (t) => { const [h, m] = t.split(':').map(Number); return h * 3600 + m * 60; };
+const daysTo = (date, now) => Math.round((Date.parse(date) - Date.parse(now.date)) / 864e5);
+const passed = (now) => toSec(chosen.time) - now.sec + daysTo(chosen.date, now) * 86400 < -60;
+function showChosen() {
+  const day = dayLabel(chosen.date, myNow().date);
+  $('#date').value = chosen.date; $('#time').value = chosen.time;
+  $('#date-text').textContent = day[0].toUpperCase() + day.slice(1);
+  $('#time-text').textContent = clock(toSec(chosen.time));
+}
+/** Start from a time that is still ahead: the next 5 minutes to leave, or an hour from now to arrive. */
+function suggestTime() {
+  const now = myNow();
+  if (chosen.own && !passed(now)) return;
+  const sec = Math.ceil((now.sec + (mode() === 'arrive' ? 3600 : 0)) / 300) * 300;
+  chosen.date = addDays(now.date, sec >= 86400 ? 1 : 0); chosen.time = hhmm(sec % 86400); chosen.own = false;
+}
+function whenChanged(e) {
+  if (e.target.name === 'mode') { if (mode() !== 'now') suggestTime(); }
+  else {
+    if (!e.target.value || (e.target.id === 'date' && e.target.value < '2020')) return; // still typing, or cleared
+    chosen[e.target.id] = e.target.value; chosen.own = true;
+    const now = myNow();
+    // At night, "8:00 AM" means tomorrow morning.
+    if (e.target.id === 'time' && chosen.date === now.date && passed(now)) chosen.date = addDays(now.date, 1);
+  }
+  $('#pick').hidden = mode() === 'now';
+  if (mode() !== 'now') showChosen();
+  open = 0; plan();
+}
 function plan(keep) {
   const { from, to } = ends;
   result = null; say();
   saveUrl();
   if (!from || !to) { if (!from && !to) say('Choose where you are and where you’re going. You’ll see the time you arrive.'); return render(); }
-  const now = myNow(), m = mode();
-  const date = m === 'now' ? now.date : $('#date').value || now.date;
-  const [h, min] = ($('#time').value || '09:00').split(':').map(Number);
-  const sec = m === 'now' ? now.sec : h * 3600 + min * 60;
+  const now = myNow(), want = mode(), late = want !== 'now' && passed(now);
+  const m = late ? 'now' : want;
+  const date = m === 'now' ? now.date : chosen.date, sec = m === 'now' ? now.sec : toSec(chosen.time);
   // Route around lines reported as stopped, but only for trips happening about now.
   const soon = date === now.date && Math.abs(sec - now.sec) < 7200;
   const down = soon ? Object.keys(net.lines).filter((l) => live?.lines[l]?.state === 'down' && !included.has(l)) : [];
   const avoid = new Set([...down, ...skipped]);
-  const r = planner[m === 'arrive' ? 'arrive' : 'depart'](from.stops, to.stops, date, sec, avoid);
+  let r = planner[m === 'arrive' ? 'arrive' : 'depart'](from.stops, to.stops, date, sec, avoid), tooLate = false;
+  if (m === 'arrive' && r.journeys.length) { // leave out trips you would already have had to start
+    const left = r.journeys.filter((j) => j.start >= now.sec - daysTo(date, now) * 86400 - 60);
+    if (left.length) r.journeys = left;
+    else { tooLate = true; r = planner.depart(from.stops, to.stops, now.date, now.sec, avoid); }
+  }
   const direct = from.street || to.street ? walkTime(from.c, to.c) : planner.neighbours(from.stops, to.stops);
   result = { ...r, down, now, mode: m, asked: sec, direct };
+  if (late && r.journeys.length) say('That time has already passed. This is the soonest trip from now.');
+  if (tooLate && r.journeys.length) say(`You can’t get there by ${clock(sec)} any more. This is the soonest you can arrive.`);
   if (r.same) say(from.street || to.street ? `Both are next to the same station. Walking takes about ${span(walkTime(from.c, to.c))}.` : 'You’re already there: both are the same station.');
   else if (!r.journeys.length) say(avoid.size ? 'No route without the lines being avoided.' : m === 'arrive' ? 'No train gets you there by then. Try a later time.' : 'No trains found for this trip on that day.');
   for (const j of r.journeys) j.fare = fares.price(j);
@@ -394,7 +432,9 @@ async function start() {
   planner = new Planner(net); fares = new Fares(net, table);
   for (const p of net.patterns) for (const t of p.trips ?? []) trips[t.id] = { p, t };
   const now = myNow();
-  $('#date').value = now.date; $('#time').value = `${String(Math.floor(now.sec / 3600)).padStart(2, '0')}:${String(Math.floor(now.sec / 60) % 60).padStart(2, '0')}`;
+  $('#date').min = now.date;
+  // Browsers can bring back an earlier choice when you return to the page; start clean.
+  $('input[name=mode][value=now]').checked = true;
   combo('from'); combo('to');
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -406,7 +446,10 @@ async function start() {
     else if ('include' in b.dataset) { result.down.forEach((l) => included.add(l)); plan(); }
   });
   $('#form').addEventListener('submit', (e) => e.preventDefault());
-  $('#form').addEventListener('change', (e) => { if (e.target.closest('.when, .pick')) { $('#pick').hidden = mode() === 'now'; open = 0; plan(); } });
+  $('#form').addEventListener('change', (e) => { if (e.target.closest('.when, .pick')) whenChanged(e); });
+  $('#pick').addEventListener('focusout', () => { if (chosen.date) showChosen(); });
+  // A tap anywhere on the box opens the picker, not only its small icon.
+  for (const id of ['date', 'time']) $('#' + id).addEventListener('click', (e) => { if (matchMedia('(pointer:coarse)').matches) try { e.target.showPicker(); } catch { /* already open, or not supported */ } });
   $('#swap').addEventListener('click', () => { const { from, to } = ends; [ends.from, ends.to] = [to, from]; $('#from').value = to?.name ?? ''; $('#to').value = from?.name ?? ''; open = 0; plan(); });
   $('#here').addEventListener('click', () => {
     if (!navigator.geolocation) return say('This browser can’t share your location. Type a station instead.');

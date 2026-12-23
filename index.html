@@ -37,7 +37,7 @@
         <label><input type="radio" name="mode" value="depart"><span>Leave at</span></label>
         <label><input type="radio" name="mode" value="arrive"><span>Arrive by</span></label>
       </fieldset>
-      <div class="pick" id="pick" hidden><label>Date <input type="date" id="date"></label><label>Time <input type="time" id="time"></label></div>
+      <div class="pick" id="pick" hidden><label>Date<span class="box"><span class="shown" id="date-text" aria-hidden="true"></span><input type="date" id="date"></span></label><label>Time<span class="box"><span class="shown" id="time-text" aria-hidden="true"></span><input type="time" id="time"></span></label></div>
     </form>
     <p class="msg" id="msg" role="status" hidden></p>
     <div id="results"></div>
