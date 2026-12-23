@@ -65,10 +65,11 @@
   <p class="lead" data-t>Your exact location stays on this phone or computer. It is never saved.</p>
   <div class="spot-end"><button class="link" type="button" id="locate-no" data-t>Not now</button><button class="solid" type="button" id="locate-yes" autofocus data-t>Allow location</button></div></dialog>
 <dialog class="sheet" id="locate-help" aria-labelledby="help-title"><h2 id="help-title" data-t>Location is turned off</h2>
-  <p><b>iPhone</b><br><span data-t>Open Settings, then Privacy and Security, Location Services, Safari Websites, and choose While Using the App.</span></p>
-  <p><b>Android</b><br><span data-t>In Chrome, tap the icon beside the web address, then Permissions, and turn on Location.</span></p>
+  <ol id="help-ios"><li data-t>Open the Settings app on your phone.</li><li data-t>Tap Privacy and Security, then Location Services, and turn it on.</li><li data-t>Tap Safari Websites (or Chrome, if you use it) and choose While Using the App.</li><li data-t>Come back here and tap Try again.</li></ol>
+  <ol id="help-android" hidden><li data-t>Swipe down from the top of your phone and turn on Location.</li><li data-t>In Chrome, tap the icon beside the web address.</li><li data-t>Tap Permissions and turn on Location.</li><li data-t>Come back here and tap Try again.</li></ol>
+  <p id="help-other" data-t hidden>Click the icon beside the web address, allow location, then choose Try again.</p>
   <p class="lead" data-t>If you opened this page inside another app, open it in Safari or Chrome instead.</p>
-  <div class="spot-end"><button class="solid" type="button" id="locate-ok" data-t>OK</button></div></dialog>
+  <div class="spot-end"><button class="link" type="button" id="locate-ok" data-t>Close</button><button class="solid" type="button" id="locate-retry" autofocus data-t>Try again</button></div></dialog>
 <button id="update" type="button" hidden data-t>New version ready. Tap to update.</button>
 <p id="toast" role="status" hidden></p>
 <noscript><p class="msg">ThereBy needs JavaScript to work out your trip.</p></noscript>

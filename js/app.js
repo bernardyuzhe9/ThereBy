@@ -120,6 +120,7 @@ function useHere(which, quiet) {
 }
 /** On opening: use the location if it is already allowed, otherwise ask once. */
 async function offerHere() {
+  try { if (sessionStorage.getItem('thereby.retry')) { sessionStorage.removeItem('thereby.retry'); return useHere('from'); } } catch { /* carry on */ }
   if (!navigator.geolocation || ends.from) return;
   let state = 'prompt';
   try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { /* older browsers: ask */ }
@@ -127,7 +128,26 @@ async function offerHere() {
   if (state === 'granted') { if (herePref() !== 'no') useHere('from', true); }
   else if (state === 'prompt') { if (herePref() === 'yes') useHere('from', true); else if (!herePref() && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input')) $('#locate').showModal(); }
 }
-function locateHelp() { $('#locate-help').showModal(); }
+/** Websites aren't allowed to open a phone's Settings, so show the steps for this device and carry on by ourselves once location is on. */
+function locateHelp() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  $('#help-ios').hidden = !ios; $('#help-android').hidden = !android; $('#help-other').hidden = ios || android;
+  if (!$('#locate-help').open) $('#locate-help').showModal();
+  navigator.permissions?.query({ name: 'geolocation' }).then((s) => { s.onchange = helpDone; }).catch(() => {});
+}
+async function helpDone() {
+  if (!$('#locate-help').open) return;
+  try { if ((await navigator.permissions.query({ name: 'geolocation' })).state === 'denied') return; } catch { return; }
+  if (!$('#locate-help').open) return;
+  $('#locate-help').close(); useHere('from');
+}
+function retryHere() {
+  $('#locate-help').close();
+  // Safari only asks again after the page reloads. Skip that if it would lose something the link doesn't keep.
+  const keep = Object.values(ends).some((p) => p?.street) || !$('input[name=mode][value=now]').checked;
+  if (!keep) try { sessionStorage.setItem('thereby.retry', '1'); return location.reload(); } catch { /* ask without reloading */ }
+  useHere('from');
+}
 function setEnd(which, place) {
   if (which === 'spot-place') return setSpot(place);
   ends[which] = place;
@@ -274,9 +294,13 @@ function combo(which, signal) {
     placing = true; // results stay open even if the keyboard is dismissed
     show(`<li role="option" aria-disabled="true">${t('Searching…')}</li>`);
     try {
-      const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'my', limit: 6, viewbox: '101.2,3.5,102,2.6' }), { signal: AbortSignal.timeout(12000) });
-      if (!r.ok) throw new Error(r.status);
-      const found = await r.json();
+      const look = async () => {
+        const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'my', limit: 6, viewbox: '101.2,3.5,102,2.6' }), { signal: AbortSignal.timeout(7000) });
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      };
+      // One lost request shouldn't fail the search: try once more, no faster than the service allows.
+      const found = await look().catch(async () => { await new Promise((done) => setTimeout(done, 1200)); if (mine !== req) return []; return look(); });
       if (mine !== req) return;
       items = found.map((f) => { const name = f.name || f.display_name.split(',')[0]; return { name, sub: f.display_name, pick: () => setEnd(which, streetPlace(name, [+f.lat, +f.lon])) }; });
       show(items.map((it, i) => option(i, it.name, it.sub)).join('') || `<li role="option" aria-disabled="true">${t('No place found for “{q}”. Try a nearby station or landmark.', { q: esc(q) })}</li>`);
@@ -776,6 +800,7 @@ async function start() {
     else if (b.id === 'spot-remove') { saved.write({ ...saved.read(), [spot]: null }); $('#spot').close(); render(); }
     else if (b.id === 'locate-yes') { $('#locate').close(); useHere('from'); }
     else if (b.id === 'locate-no') { herePref('no'); $('#locate').close(); }
+    else if (b.id === 'locate-retry') retryHere();
     else if (b.id === 'locate-ok') $('#locate-help').close();
     else if (b.id === 'spot-close') $('#spot').close();
     else if ('save' in b.dataset) { const x = currentTrip(); if (x && !saved.write(saved.toggle(saved.read(), x))) toast(t('Couldn’t save on this browser.')); render(); $('[data-save]')?.focus({ preventScroll: true }); }
@@ -802,7 +827,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     refresh();
     if (document.hidden) return;
-    checkVersion();
+    checkVersion(); helpDone();
     // Back after a while: you may have moved.
     if (ends.from?.here && Date.now() - hereAt > 180e3) useHere('from', true);
   });
