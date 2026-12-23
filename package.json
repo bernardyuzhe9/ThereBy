@@ -1,1 +1,1 @@
-{"type":"module","private":true,"name":"bilasampai","scripts":{"build:data":"node scripts/build-data.mjs","test":"node --test tests/*.test.mjs","start":"npx http-server -c-1 ."}}
+{"type":"module","private":true,"name":"thereby","scripts":{"build:data":"node scripts/build-data.mjs","test":"node --test tests/*.test.mjs","start":"npx http-server -c-1 ."}}

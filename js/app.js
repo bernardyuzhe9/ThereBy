@@ -211,7 +211,7 @@ function render() {
     const spread = Math.round(j.spread / 60);
     const range = spread >= 1 ? `${clock(j.end - j.spread)} to ${clock(j.end + j.spread)}` : '';
     html += `<article class="trip${isOpen ? ' open' : ''}"><button type="button" data-trip="${i}" aria-expanded="${isOpen}">
-      <span class="head"><span><span class="lead">${tags.length && !isOpen ? esc(tags.join(', ')) + ': arrive' : 'You arrive' + esc(day)}</span><span class="eta">${clock(j.end)}</span></span>
+      <span class="head"><span><span class="lead">${tags.length && !isOpen ? esc(tags.join(', ')) + ': there by' : 'There' + esc(day) + ' by'}</span><span class="eta">${clock(j.end)}</span></span>
       <span class="dur"><b>${span(total)}</b>${isOpen ? `${j.changes ? `${j.changes} change${j.changes > 1 ? 's' : ''}` : 'Direct'}` : ` · ${j.changes ? `${j.changes} change${j.changes > 1 ? 's' : ''}` : 'direct'}`}</span></span>
       ${isOpen ? `<span class="lead">Leave ${clock(j.start)} · ${range ? `usually ${range}` : 'fixed timetable'}</span>` : ''}${bar(j)}</button>
       ${isOpen ? `<div class="body">${trouble(j)}${noRush(j)}<ol class="steps">${steps(j)}</ol></div>` : ''}</article>`;

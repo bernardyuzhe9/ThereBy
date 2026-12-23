@@ -1,6 +1,6 @@
-# BilaSampai
+# ThereBy
 
-**"Bila sampai?" means "When will I arrive?"** Pick two places in Malaysia and see your arrival time by rail, plus whether each line is running right now.
+**Know when you'll be there by.** Pick two places in Malaysia and see your arrival time by rail, plus whether each line is running right now.
 
 - **Lines:** MRT, LRT (including Shah Alam), Monorail, BRT Sunway, KTM (Komuter, ETS, Intercity), KLIA Ekspres and KLIA Transit
 - **Leave now, leave at, or arrive by** any time
