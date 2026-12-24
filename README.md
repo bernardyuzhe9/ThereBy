@@ -38,17 +38,9 @@ Each trip also shows the first and last time you can leave, with a warning when 
 
 ## How it works
 
-```mermaid
-flowchart TD
-    A[Where you start and finish] --> D[Find the routes]
-    B[Train timetables] --> D
-    C[Which lines are running now] --> D
-    D --> E[Add walking, waiting and changing time]
-    E --> F[Arrival time, steps and cost]
-    G[Fare tables] --> F
-```
+<img src="docs/how-it-works.svg" width="520" alt="You choose where and when. ThereBy combines that with timetables and fares, finds routes that skip stopped lines, adds walking, waiting and changing trains, and shows your arrival time, steps and cost.">
 
-1. **Timetables.** ThereBy uses the official open timetables. A fresh copy is fetched every night.
+1. **Timetables.** ThereBy uses the operators' own timetables. MRT, LRT, Monorail, BRT and KTM are checked for changes every night. KLIA trains are updated by hand.
 2. **Routes.** It compares ways to get there, and avoids lines reported as stopped.
 3. **Your time.** It adds up walking to the station, waiting, riding and changing trains.
     - **KTM and KLIA trains** have a real timetable, so it uses the exact departure.
