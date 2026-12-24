@@ -47,10 +47,11 @@ export function planTrip(planner, places, stays, { mode, date, sec, now, avoid =
 /**
  * Another way to make one part of a trip, avoiding the lines of journey j that have problems.
  * bad(line) says whether a line has a problem. Returns { j, lines, also }: `lines` to avoid to get this route,
- * `also` any problem lines it can't do without. Null when there is no other way that day.
+ * `also` any problem lines it still uses, because avoiding them too would take over 20 minutes more. Null when there is no other way that day.
  */
 export function detour(planner, part, j, bad, { avoid = new Set(), now }) {
   const uses = (x) => [...new Set(x.rides.map((r) => r.line))].filter(bad), { ask } = part;
+  const cost = (x) => ask.back ? -x.start : x.end;
   let lines = uses(j), first = null;
   if (!lines.length) return null;
   for (let n = 0; n < 6; n++) {
@@ -59,7 +60,8 @@ export function detour(planner, part, j, bad, { avoid = new Set(), now }) {
     const js = r.journeys.filter((x) => x.start >= now.sec - daysApart(ask.date, now.date) * DAY - 60);
     if (!js.length) break;
     const clean = js.find((x) => !uses(x).length);
-    if (clean) return { j: clean, lines, also: [] };
+    // A slow line still beats a clear one that gets you there much later.
+    if (clean) return first && cost(clean) - cost(first.j) > 1200 ? first : { j: clean, lines, also: [] };
     first ??= { j: js[0], lines, also: uses(js[0]) };
     lines = [...lines, ...uses(js[0])];
   }

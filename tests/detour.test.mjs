@@ -12,3 +12,8 @@ test('it also steers clear of other problem lines', () => { const first = go('KL
 test('no way round, or nothing wrong: null', () => { assert.equal(go('Gombak', 'Wangsa Maju', ['KJL']).d, null); assert.equal(go('KL Sentral', 'KLCC', []).d, null); });
 test('when every other way has a problem, the best one is offered and named', () => { const all = Object.keys(net.lines), { d } = go('KL Sentral', 'KLCC', all); assert.ok(d.also.length && !lines(d.j).includes('KJL')); });
 test('arrive by: the detour still arrives in time', () => { const { d } = go('KL Sentral', 'KLCC', ['KJL'], { mode: 'arrive', sec: 12 * 3600 }); assert.ok(d.j.end <= 12 * 3600 && !lines(d.j).includes('KJL')); });
+test('a slow line is offered over a clear way that is much later (real case, 24 December 2026)', () => {
+  const at = { date: '2026-12-24', sec: 17 * 3600 + 49 * 60 }, part = planTrip(P, [place('KL Sentral'), place('Kajang')], [], { mode: 'now', ...at, now: at }).parts[0];
+  const j = part.journeys.find((x) => lines(x).includes('KTC')), d = detour(P, part, j, (l) => ['KTC', 'KGL'].includes(l), { now: at });
+  assert.ok(lines(d.j).includes('KGL')); assert.deepEqual(d.also, ['KGL']); assert.deepEqual(d.lines, ['KTC']); assert.ok(d.j.end < 19.25 * 3600);
+});
