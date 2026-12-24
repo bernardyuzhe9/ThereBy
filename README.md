@@ -1,22 +1,72 @@
 # ThereBy
 
-**Know when you'll be there by.** Pick your places in Malaysia and see your arrival time by rail, plus whether each line is running right now.
+**Know when you'll be there.** ThereBy is a free website that tells you what time you'll arrive when you travel by train in Malaysia, what it costs, and whether the lines are running right now.
 
-- **Lines:** MRT, LRT (including Shah Alam), Monorail, BRT Sunway, KTM (Komuter, ETS, Intercity), KLIA Ekspres and KLIA Transit
-- **Leave now, leave at, or arrive by** any time
-- **Choose your line:** at a station with several lines, pick the colour you want to start or arrive on
-- **First and last trips**, with a warning when the last train is close
-- **Home, Work, saved and recent trips**, kept in your browser only
-- **Share** your arrival time and a link
-- **English, Bahasa Melayu and Chinese**
-- **Station count** for every train and the whole trip
-- **Stops along the way:** up to four, with how long you'll stay at each, and one total time and cost
-- **Any starting point:** a station, a mall or street, or your current location, with walking time included
-- **What it costs**, broken down by operator, including a much cheaper way to KLIA
-- **Live status** for each line, refreshed every minute, and routes that avoid lines reported as stopped
-- **Live KTM trains** on the map, with how late your train is
+### 👉 [Open ThereBy](https://bernardyuzhe9.github.io/ThereBy/)
 
-## Where the numbers come from
+It works on any phone or computer. There's nothing to install and no account to make.
+
+| Your arrival time | Every step and the cost | Which lines are running |
+|:---:|:---:|:---:|
+| <img src="docs/plan.png" width="250" alt="A trip from KL Sentral to KLCC, arriving at 10:18 AM"> | <img src="docs/steps.png" width="250" alt="Steps from KLCC to Batu Caves with one change, and the fare for each train"> | <img src="docs/status.png" width="250" alt="Live status of each line in the Klang Valley"> |
+
+## What it covers
+
+MRT, LRT (including Shah Alam), Monorail, BRT Sunway, KTM (Komuter, ETS and Intercity), KLIA Ekspres and KLIA Transit.
+
+## How to use it
+
+1. **Choose where you start.** Allow your location, or type a station, mall or street in **From**.
+2. **Choose where you're going** in **To**.
+3. **Read your arrival time.** The steps below it show which train to take, where to change, how many stations to ride and the fare.
+
+That's all you need. You can also:
+
+| To do this | Tap |
+|---|---|
+| Travel later, or arrive by a certain time | **Leave at** or **Arrive by** |
+| Visit up to four places on the way | **Add a stop**, then choose how long you'll stay |
+| Start or finish on a certain line | The coloured dots under the station |
+| Plan a trip home in one tap | **Home** or **Work** on the first page |
+| Keep a trip for next time | **Save trip** |
+| Send your arrival time to someone | **Share** |
+| Check whether a line is running | **Live status** |
+| See the route, and KTM trains moving | **Map** |
+| Use Bahasa Melayu or Chinese | **EN** at the top right |
+
+Each trip also shows the first and last time you can leave, with a warning when the last train is close.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Where you start and finish] --> D[Find the routes]
+    B[Train timetables] --> D
+    C[Which lines are running now] --> D
+    D --> E[Add walking, waiting and changing time]
+    E --> F[Arrival time, steps and cost]
+    G[Fare tables] --> F
+```
+
+1. **Timetables.** ThereBy uses the official open timetables. A fresh copy is fetched every night.
+2. **Routes.** It compares ways to get there, and avoids lines reported as stopped.
+3. **Your time.** It adds up walking to the station, waiting, riding and changing trains.
+    - **KTM and KLIA trains** have a real timetable, so it uses the exact departure.
+    - **MRT, LRT, Monorail and BRT** don't publish exact departures, only how often they run. It allows for half the gap between trains, and shows a likely range such as "usually 10:15 to 10:22 AM".
+4. **Live updates.** Line status and KTM train positions refresh every minute.
+
+The route is worked out on your own phone or computer. There is no ThereBy server.
+
+## Your privacy
+
+- No accounts, adverts or trackers.
+- Your exact location is used on your device to plan the trip. It's never saved, and never put in a shared link.
+- Home, Work, saved and recent trips stay in your browser. Clearing your browser data removes them.
+- When you search for a mall or street, your search goes to OpenStreetMap. The map also loads from OpenStreetMap, for the area you're looking at.
+
+## How accurate is it?
+
+Times are estimates, so leave extra time for flights and other things you can't miss.
 
 | What | Source | How exact |
 |---|---|---|
@@ -41,9 +91,9 @@
 - Rapid KL may run fewer trains on public holidays; the feed doesn't say.
 - ERL publishes no open feed. When it changes its timetable, update `erl-timetable.csv` by hand.
 
-## Run it
+## For developers
 
-No build step and no dependencies (Node 22 for the scripts):
+Plain HTML, CSS and JavaScript, with no build step and no dependencies (Node 22 for the scripts):
 
 ```sh
 npx http-server .              # open the site
@@ -53,8 +103,15 @@ npm test
 
 A GitHub Action refreshes timetables every night and deploys to GitHub Pages. To turn the site on: **Settings → Pages → Source: GitHub Actions**, then run the workflow once.
 
-## Privacy
+| Folder | What's inside |
+|---|---|
+| `js/` | The app: `planner.js` finds routes, `fares.js` works out cost, `live.js` reads live status, `i18n.js` holds the translations |
+| `data/` | Timetables and fares the app reads |
+| `scripts/` | Builds the timetables and prepares each release |
+| `tests/` | Automatic checks, run before every release |
 
-There are no accounts or trackers. Place searches go to OpenStreetMap's Nominatim. If you allow it, ThereBy finds your location when you open it. The exact position is worked on in your browser, never saved and never put in the link. The map loads its tiles from OpenStreetMap for the area you view.
+Found a wrong time, fare or translation? [Open an issue](https://github.com/bernardyuzhe9/ThereBy/issues) and say which trip it was.
+
+## Credits
 
 Not affiliated with Rapid KL, KTMB or ERL. Code is MIT licensed; Leaflet (BSD-2-Clause) and Mona Sans (OFL) are bundled in `vendor/`.
