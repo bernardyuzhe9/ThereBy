@@ -45,7 +45,7 @@ Each trip also shows the first and last time you can leave, with a warning when 
 3. **Your time.** It adds up walking to the station, waiting, riding and changing trains.
     - **KTM and KLIA trains** have a real timetable, so it uses the exact departure.
     - **MRT, LRT, Monorail and BRT** don't publish exact departures, only how often they run. It allows for half the gap between trains, and shows a likely range such as "usually 10:15 to 10:22 AM".
-4. **Live updates.** Line status and KTM train positions refresh every minute. KTM delays are worked out from each train's GPS position. Every line also links to what riders are reporting.
+4. **Live updates.** Line status and KTM train positions refresh every minute. KTM delays are worked out from each train's GPS position. Rapid KL's own delay notices are checked every minute too, and every line links to what riders are reporting.
 
 The route is worked out on your own phone or computer. There is no ThereBy server.
 
@@ -54,6 +54,7 @@ The route is worked out on your own phone or computer. There is no ThereBy serve
 - No accounts, adverts or trackers.
 - Your exact location is used on your device to plan the trip. It's never saved, and never put in a shared link.
 - Home, Work, saved and recent trips stay in your browser. Clearing your browser data removes them.
+- Rapid KL's notices are fetched through [Jina Reader](https://jina.ai/reader), a public page-reading service. It sees that someone opened Rapid KL's notices, but nothing about your trip.
 - When you search for a mall or street, your search goes to OpenStreetMap. The map also loads from OpenStreetMap, for the area you're looking at.
 
 ## How accurate is it?
@@ -69,6 +70,7 @@ Times are estimates, so leave extra time for flights and other things you can't 
 | KTM Komuter fares | [KTMB cashless table](https://www.klsentral.info/wp-content/uploads/2018/04/touchngo-ktm-komuter-fare.pdf), in force since December 2015 | Abdullah Hukum and Kajang 2 opened later, so those are estimates |
 | KLIA fares | [ERL](https://www.kliaekspres.com/happenings/news-events/fare-adjustment/) | Switches to the new fares on 1 January 2027 |
 | Line status | [MTREC](https://documenter.getpostman.com/view/40279048/2sAYBd67bZ), a community service | Can lag behind official announcements |
+| Rapid KL delays | Rapid KL's notices on [MyRapid](https://myrapid.com.my/tag/rail/) | Official, but without a posting time |
 | KTM train positions | data.gov.my GTFS Realtime | Live GPS |
 | Place search and map | [OpenStreetMap](https://www.openstreetmap.org/copyright) | |
 

@@ -1,6 +1,7 @@
 import { Planner, metres, walkTime, key, stationsRidden } from './planner.js';
 import { planTrip, moment, daysApart } from './trip.js';
 import { t, lang, setLang, LANGS, LOCALE } from './i18n.js';
+import { fetchAlerts, noticeFor, wordsFor, brief } from './alerts.js';
 import { drawCard } from './card.js';
 import * as saved from './saved.js';
 import { Fares, rm } from './fares.js';
@@ -46,16 +47,22 @@ const riderLink = (id, label) => {
   const url = RIDERS[id] ? `https://lrtdown.my${lang === 'ms' ? '/ms' : ''}/line/${RIDERS[id]}` : `https://x.com/search?${new URLSearchParams({ q: id === 'ETS' ? 'KTM ETS' : VALLEY.includes(id) ? 'KTM Komuter' : 'KTM', f: 'live' })}`;
   return `<a href="${esc(url)}" target="_blank" rel="noopener">${label ?? (RIDERS[id] ? t('Rider reports') : t('Latest posts on X'))}</a>`;
 };
+// Rapid KL's own notices. Before 4 am the service day is still yesterday's.
+let alerts = null, alertsError = false;
+const alertDays = () => { const n = myNow(); return n.sec < 4 * 3600 ? [n.date, addDays(n.date, -1)] : [n.date]; };
+const noticeText = (a) => brief((lang === 'ms' ? a.ms : a.en || a.ms) || a.title);
+const noticeHtml = (a) => a ? `<p class="remark"><b>Rapid KL:</b> ${esc(noticeText(a))} <a href="${esc(a.url)}" target="_blank" rel="noopener">${t('Read notice')}</a></p>` : '';
 function lineState(id) {
   const now = myNow(), h = planner.hours(id, now.date, now.sec), feed = live?.lines[id];
   const seen = trains?.filter((t) => trips[t.trip]?.p.line === id).length ?? 0;
-  const base = { ...h, seen, remark: feed?.remark ?? '' };
+  const notice = alerts ? noticeFor(alerts.list, id, alertDays()) : null, base = { ...h, seen, remark: feed?.remark ?? '', notice: notice && wordsFor(alerts.list, id, alertDays(), lang !== 'ms') };
   if (feed && (feed.state === 'warn' || feed.state === 'down')) return { ...base, state: feed.state, text: lineText(feed) };
+  if (notice?.kind === 'delay' && h.running) return { ...base, state: 'warn', text: t('Delay announced') };
   const gps = net.lines[id].op === 'KTM' ? lineDelays(id) : null;
   if (gps) base.gps = gps;
   if (gps?.delayed) return { ...base, state: 'warn', text: t('Trains about {n} min late', { n: gps.typical }) };
   if (!h.running && !seen) return { ...base, state: 'closed', text: t('Not in service hours') };
-  if (feed) return { ...base, state: feed.state, text: feed.state === 'ok' ? t('No problems reported') : (lang === 'en' && feed.text) || t('No report') };
+  if (feed) return { ...base, state: feed.state, text: feed.state === 'ok' ? t(notice ? 'Running, see notice' : 'No problems reported') : (lang === 'en' && feed.text) || t('No report') };
   if (seen) return { ...base, state: 'ok', text: t('Trains moving') };
   return { ...base, state: 'unknown', text: VALLEY.includes(id) && id !== 'BRT' && liveError ? t('Live status unavailable') : t('No live report') };
 }
@@ -73,10 +80,9 @@ function statusRow(id) {
   if (s.gps?.late && s.state !== 'closed') info.push(t(s.gps.late > 1 ? '{n} of {m} running late, up to {x} min' : '{n} of {m} running late, by {x} min', { n: s.gps.late, m: s.gps.measured, x: s.gps.most }));
   if (s.first < Infinity) info.push(t('{a} to {b}', { a: clock(s.first), b: clock(s.last) }));
   if (id === 'BRT') info.push(t('no live feed exists for this line'));
-  return `<li style="--c:${l.color}"><i></i><b>${esc(lineName(id))}</b><span class="state s-${s.state}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${ICON[s.state]}</svg>${esc(s.text)}</span>${s.remark ? `<p class="remark">${esc(s.remark)}</p>` : ''}<p class="info">${esc(info.join(' · '))}</p><p class="riders">${riderLink(id)}</p></li>`;
+  return `<li style="--c:${l.color}"><i></i><b>${esc(lineName(id))}</b><span class="state s-${s.state}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${ICON[s.state]}</svg>${esc(s.text)}</span>${s.remark ? `<p class="remark">${esc(s.remark)}</p>` : ''}${noticeHtml(s.notice)}<p class="info">${esc(info.join(' · '))}</p><p class="riders">${riderLink(id)}</p></li>`;
 }
-/** Rapid KL's own alerts page can't be read by other apps, so open it for the rider instead. */
-const officialLinks = () => `<div class="official"><a href="https://myrapid.com.my/pulse/service-alerts-on-pulse/" target="_blank" rel="noopener"><b>${t('Rapid KL alerts')}</b><span>${t('Official website')}</span></a><a href="https://lrtdown.my/${lang === 'ms' ? 'ms/insiden' : 'incidents'}" target="_blank" rel="noopener"><b>${t('Latest notices')}</b><span>${t('Listed by LRTDown.my')}</span></a></div>`;
+const officialLinks = () => `<div class="official"><a href="https://myrapid.com.my/tag/rail/" target="_blank" rel="noopener"><b>${t('Rapid KL alerts')}</b><span>${alertsError ? t('Can’t check right now') : alerts ? t('Checked {t}', { t: clock(myNow(alerts.at).sec) }) : t('Official website')}</span></a><a href="https://lrtdown.my/${lang === 'ms' ? 'ms/insiden' : 'incidents'}" target="_blank" rel="noopener"><b>${t('Latest notices')}</b><span>${t('Listed by LRTDown.my')}</span></a></div>`;
 function renderStatus() {
   const bad = VALLEY.map((id) => [id, lineState(id)]).filter(([, s]) => s.state === 'warn' || s.state === 'down');
   const order = { down: 0, warn: 1 };
@@ -87,7 +93,7 @@ function renderStatus() {
   const wasOpen = $('#status details')?.open;
   $('#status').innerHTML = `<h2>${t('Klang Valley')}</h2><p class="stamp">${stamp}</p>${officialLinks()}<ul class="board">${rows.map(statusRow).join('')}</ul>
     <details${wasOpen ? ' open' : ''}><summary>${t('KTM in the rest of Malaysia')}</summary>${trainsError ? `<p class="stamp">${t('KTM train positions are unavailable right now.')}</p>` : ''}<ul class="board">${rest.map(statusRow).join('')}</ul></details>
-    <p class="fine">${[t('Line status comes from {a}, a community service, so it can lag behind official news on {b}.', { a: '<a href="https://mtrec.name.my">MTREC</a>', b: '<a href="https://myrapid.com.my">MyRapid</a>' }), t('Rider reports open {a}, an independent site where commuters report problems. They may not be confirmed.', { a: '<a href="https://lrtdown.my">LRTDown.my</a>' }), t('KTM train positions come from {a}.', { a: '<a href="https://developer.data.gov.my">data.gov.my</a>' }), t('MRT and LRT times are averages based on how often trains run, with Putrajaya and Sri Petaling Line times adjusted to published journey times.'), t('Fares are from Rapid KL, KTM and ERL tables.'), t('KTM and KLIA trains use their timetables.'), net.ktmUntil ? t('The KTM timetable runs to {d}.', { d: esc(net.ktmUntil.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')) }) : '', t('Place search and map by {a}.', { a: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' })].join(' ')}</p>`;
+    <p class="fine">${[t('Line status comes from {a}, a community service, so it can lag behind official news on {b}.', { a: '<a href="https://mtrec.name.my">MTREC</a>', b: '<a href="https://myrapid.com.my">MyRapid</a>' }), t('Rapid KL alerts come from its own notices on {a}. They have no posting time, and a delay stays here until Rapid KL says it is over or the day ends.', { a: '<a href="https://myrapid.com.my/tag/rail/">MyRapid</a>' }), t('Rider reports open {a}, an independent site where commuters report problems. They may not be confirmed.', { a: '<a href="https://lrtdown.my">LRTDown.my</a>' }), t('KTM train positions come from {a}.', { a: '<a href="https://developer.data.gov.my">data.gov.my</a>' }), t('MRT and LRT times are averages based on how often trains run, with Putrajaya and Sri Petaling Line times adjusted to published journey times.'), t('Fares are from Rapid KL, KTM and ERL tables.'), t('KTM and KLIA trains use their timetables.'), net.ktmUntil ? t('The KTM timetable runs to {d}.', { d: esc(net.ktmUntil.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')) }) : '', t('Place search and map by {a}.', { a: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' })].join(' ')}</p>`;
   const worst = bad.some(([, s]) => s.state === 'down') ? 'down' : bad.length ? 'warn' : live && !liveError ? 'ok' : '';
   const say = bad.length === 1 ? `${short(bad[0][0])}: ${bad[0][1].text.toLowerCase()}` : bad.length ? t('{n} lines have issues', { n: bad.length }) : live && !liveError ? t('No issues reported') : liveError ? t('Live status unavailable') : t('Checking lines…');
   $('#summary').innerHTML = `<i class="dot ${worst}"></i><span>${esc(say)}</span>`;
@@ -669,7 +675,7 @@ function trouble(j) {
   return [...new Set(j.rides.map((r) => r.line))].map((l) => {
     const s = lineState(l);
     if (!['warn', 'down'].includes(s.state)) return '';
-    return `<div class="note ${s.state}" style="margin:0 0 16px"><p><b>${esc(short(l))}: ${esc(s.text)}.</b> ${esc(s.remark || t('Allow extra time.'))}</p><button class="link" type="button" data-skip="${l}">${t('Avoid this line')}</button></div>`;
+    return `<div class="note ${s.state}" style="margin:0 0 16px"><p><b>${esc(short(l))}: ${esc(s.text)}.</b> ${esc(s.remark || t('Allow extra time.'))}</p>${s.notice?.kind === 'delay' ? noticeHtml(s.notice) : ''}<button class="link" type="button" data-skip="${l}">${t('Avoid this line')}</button></div>`;
   }).join('');
 }
 
@@ -798,6 +804,8 @@ function changeLang(l) {
 async function refresh() {
   if (document.hidden) return;
   const before = JSON.stringify(live?.lines);
+  const told = JSON.stringify(alerts?.list);
+  fetchAlerts(alertDays()).then((v) => { alerts = v; alertsError = false; }, () => { alertsError = true; }).then(() => { renderStatus(); if (JSON.stringify(alerts?.list) !== told) render(); });
   if (result && Math.abs(myNow().sec - result.now.sec) > 20) replan(); // time has moved on, whatever the feeds say
   // Each source updates the page as soon as it answers; neither waits for the other.
   await Promise.all([
