@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ThereBy: know when you’ll arrive</title>
 <meta name="description" content="Arrival times and live service status for MRT, LRT, Monorail, BRT, KTM and KLIA Ekspres in Malaysia.">
+<meta property="og:title" content="ThereBy: know when you’ll be there">
+<meta property="og:description" content="Arrival times, fares and live line status for trains in Malaysia.">
+<meta property="og:image" content="https://bernardyuzhe9.github.io/ThereBy/preview.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#eceef0" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#0f1113" media="(prefers-color-scheme:dark)">
 <meta name="version" content="">
@@ -60,6 +65,10 @@
   <div class="field"><label class="cap" for="spot-place" data-t>Station or place</label><input id="spot-place" type="text" role="combobox" aria-expanded="false" aria-controls="spot-place-list" aria-autocomplete="list" placeholder="Station or place" enterkeyhint="search"><ul id="spot-place-list" role="listbox" aria-label="Suggestions" hidden></ul></div>
   <p class="lead" data-t>Kept on this phone or computer only.</p>
   <div class="spot-end"><button class="link" type="button" id="spot-remove" data-t>Remove</button><button class="solid" type="button" id="spot-close" data-t>Close</button></div></dialog>
+<dialog class="sheet" id="card" aria-labelledby="card-title"><div class="card-head"><h2 id="card-title" data-t>Share trip</h2><button class="tiny" type="button" id="card-close" aria-label="Close" data-tl="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+  <div class="card-pic"><img id="card-img" alt=""></div>
+  <button class="solid" type="button" id="card-send" autofocus data-t>Send to a friend</button>
+  <div class="card-more"><button type="button" id="card-save" data-t>Save picture</button><button type="button" id="card-copy" data-t>Copy link</button></div></dialog>
 <dialog class="sheet" id="locate" aria-labelledby="locate-title"><h2 id="locate-title" data-t>Start from where you are?</h2>
   <p data-t>Allow your location and ThereBy finds the nearest stations for you.</p>
   <p class="lead" data-t>Your exact location stays on this phone or computer. It is never saved.</p>

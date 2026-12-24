@@ -1,6 +1,7 @@
 import { Planner, metres, walkTime, key, stationsRidden } from './planner.js';
 import { planTrip, moment, daysApart } from './trip.js';
-import { t, lang, setLang, LANGS } from './i18n.js';
+import { t, lang, setLang, LANGS, LOCALE } from './i18n.js';
+import { drawCard } from './card.js';
 import * as saved from './saved.js';
 import { Fares, rm } from './fares.js';
 import { fetchStatus, fetchTrains, locate } from './live.js';
@@ -496,13 +497,17 @@ function part(p, i) {
   const rest = js.map((j, k) => k === p.open ? '' : card(j, k)).join('');
   return html + card(js[p.open], p.open) + (rest ? `<details class="others"><summary>${t(js.length > 2 ? '{n} other routes' : '1 other route', { n: js.length - 1 })}</summary>${rest}</details>` : '');
 }
-function whole() {
-  const ps = result.parts, a = ps[0], z = ps.at(-1), rides = ps.filter((p) => p.journeys.length).map((p) => p.journeys[p.open]);
-  const total = daysApart(z.date, a.date) * 86400 + z.end - a.start, day = dayOf(z.date, z.end), sum = rides.map((j) => j.fare);
+/** The whole trip added up. */
+function totals() {
+  const ps = result.parts, a = ps[0], z = ps.at(-1), rides = ps.filter((p) => p.journeys.length).map((p) => p.journeys[p.open]), sum = rides.map((j) => j.fare);
   const fare = { total: sum.reduce((n, f) => n + f.total, 0), approx: sum.some((f) => f.approx), partial: sum.some((f) => f.partial), parts: sum.flatMap((f) => f.parts) };
+  return { ps, a, z, rides, fare, time: daysApart(z.date, a.date) * 86400 + z.end - a.start, travelling: ps.reduce((n, p) => n + p.end - p.start, 0), stations: rides.reduce((n, j) => n + stationsRidden(j), 0) };
+}
+function whole() {
+  const { ps, a, z, fare, ...sum } = totals(), day = dayOf(z.date, z.end);
   return `<article class="trip open whole"><div class="top-card"><span class="lead">${thereBy(day)}</span><span class="eta">${bigTime(z.end)}</span>
     <span class="lead">${t('Leave {t}', { t: clock(a.start) })}${dayOf(a.date, a.start) ? ` (${esc(dayOf(a.date, a.start))})` : ''} · ${t(ps.length > 2 ? '{n} stops on the way' : '1 stop on the way', { n: ps.length - 1 })}</span>
-    ${facts([[t('Whole trip'), span(total)], [t('Travelling'), span(ps.reduce((n, p) => n + p.end - p.start, 0))], [t('Stations'), rides.reduce((n, j) => n + stationsRidden(j), 0)], [t('Total cost'), fareText(fare)]])}</div></article>`;
+    ${facts([[t('Whole trip'), span(sum.time)], [t('Travelling'), span(sum.travelling)], [t('Stations'), sum.stations], [t('Total cost'), fareText(fare)]])}</div></article>`;
 }
 const tripName = (names) => t('{a} to {b} (places)', { a: names[0], b: names.at(-1) });
 const ICONS = {
@@ -532,19 +537,61 @@ function actions() {
   const trip = currentTrip(), on = trip && saved.read().trips.some((x) => saved.tripKey(x) === saved.tripKey(trip));
   return `<div class="actions">${trip ? `<button type="button" data-save aria-pressed="${on}">${icon('star')}${on ? t('Saved') : t('Save trip')}</button>` : ''}<button type="button" data-share>${icon('share')}${t('Share')}</button><button type="button" data-new>${icon('fresh')}${t('New trip')}</button></div>`;
 }
-/** Share the times and a link. A street address you start from is replaced by its station. */
-async function share() {
+/** What sharing sends: words, a link and a picture. A street address you start from is replaced by its station. */
+let sharing = null;
+function shareWords() {
   const ps = result.parts, a = ps[0], z = ps.at(-1), day = dayOf(z.date, z.end), rides = ps.flatMap((p) => p.journeys[p.open] ?? []);
-  const near = (p, id) => p.street ? stopName(id) : p.name, from = rides[0] ? first(rides[0]) : a.from.stops[0].id, to = rides.length ? lastStop(rides.at(-1)) : z.to.stops[0].id;
-  const v = ps.slice(1).map((p) => p.from.name).join(', '), text = t(v ? 'I’m going from {a} to {b} via {v}. I leave at {l} and get there by {t}.' : 'I’m going from {a} to {b}. I leave at {l} and get there by {t}.', { a: near(a.from, from), b: z.to.here ? stopName(to) : z.to.name, v, l: clock(a.start), t: clock(z.end) + (day ? ` (${day})` : '') });
+  const from = rides[0] ? first(rides[0]) : a.from.stops[0].id, to = rides.length ? lastStop(rides.at(-1)) : z.to.stops[0].id;
+  const v = { a: a.from.street ? stopName(from) : a.from.name, b: z.to.here ? stopName(to) : z.to.name, v: ps.slice(1).map((p) => p.from.here ? stopName(p.from.stops[0].id) : p.from.name).join(', '), l: clock(a.start), t: clock(z.end) + (day ? ` (${day})` : '') };
   const q = new URLSearchParams(location.search);
   if (a.from.street) q.set('from', from);
   if (z.to.street) q.set('to', to);
   if (result.mode !== 'now') q.set('when', `${result.mode}.${chosen.date}.${chosen.time.replace(':', '')}`);
-  const url = `${location.origin}${location.pathname}?${q}`;
-  if (navigator.share) { try { await navigator.share({ title: 'ThereBy', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(`${text} ${url}`); toast(t('Copied. Paste it into WhatsApp or any chat.')); } catch { toast(t('Couldn’t copy. Share the address of this page instead.')); }
+  return { v, text: t(v.v ? 'I’m going from {a} to {b} via {v}. I leave at {l} and get there by {t}.' : 'I’m going from {a} to {b}. I leave at {l} and get there by {t}.', v), url: `${location.origin}${location.pathname}?${q}` };
 }
+/** The picture is often read later, so it carries real dates instead of "today". */
+function cardData({ v }) {
+  const { ps, a, z, rides, fare, ...sum } = totals(), date = (d, o) => new Date(`${d}T00:00:00Z`).toLocaleDateString(LOCALE[lang], { timeZone: 'UTC', day: 'numeric', month: 'short', ...o });
+  const go = moment(a.date, a.start).date, arrive = moment(z.date, z.end).date, [time, ampm] = clock(z.end).split(' '), many = ps.length > 1;
+  const bar = [], legs = rides.flatMap((j) => j.rides);
+  for (const j of rides) { let at = j.start; for (const r of j.rides) { if (r.dep > at) bar.push({ size: r.dep - at }); bar.push({ color: net.lines[r.line].color, size: r.arr - r.dep }); at = r.arr; } if (j.end > at) bar.push({ size: j.end - at }); }
+  return {
+    date: date(go, { weekday: 'short' }), from: v.a, to: v.b, lead: arrive === go ? t('There by') : t('There {d} by', { d: date(arrive) }), time, ampm,
+    leave: t('Leave {t}', { t: v.l }) + (many ? ` · ${t('via {x}', { x: v.v })}` : ''), bar,
+    facts: [[many ? t('Whole trip') : t('Journey'), span(sum.time)], ...(rides.length ? [[t('Stations'), String(sum.stations)], [t('Changes'), String(rides.reduce((n, j) => n + j.changes, 0) || t('Direct'))], [t('Cost'), fareText(fare)]] : [])],
+    rides: legs.map((r, i) => { const p = pattern(r), l = net.lines[r.line], off = stopName(p.stops[r.j]), next = legs[i + 1], walk = next && stopName(pattern(next).stops[next.i]) !== off; return { color: l.color, ink: ink(l.color), at: stopName(p.stops[r.i]), time: clock(r.dep), line: lineName(r.line), info: `${stationsText(r.j - r.i)} · ${walk ? t('get off at {x}', { x: off }) : span(r.arr - r.dep)}` }; }),
+    end: legs.length ? { at: stopName(pattern(legs.at(-1)).stops[legs.at(-1).j]), time: clock(legs.at(-1).arr) } : null,
+    foot: [t('Estimated at {t}', { t: clock(result.now.sec) }), `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, '')],
+  };
+}
+async function share() {
+  const words = shareWords();
+  sharing = { ...words };
+  try {
+    const blob = await drawCard(cardData(words)), file = new File([blob], 'ThereBy.png', { type: 'image/png' });
+    sharing = { ...words, file, src: URL.createObjectURL(blob) };
+  } catch { return sendText(); }
+  $('#card-img').src = sharing.src; $('#card-img').alt = words.text;
+  $('#card-send').hidden = !navigator.share;
+  $('#card-copy').textContent = t('Copy link'); $('#card').showModal(); $('#card').scrollTop = 0;
+}
+async function sendCard() {
+  const { file, text, url } = sharing, both = { files: [file], text: `${text} ${url}` };
+  if (!navigator.canShare?.(both)) return sendText();
+  try { await navigator.share(both); $('#card').close(); } catch (e) { if (e.name !== 'AbortError') sendText(); }
+}
+async function sendText() {
+  const { text, url } = sharing;
+  if (navigator.share) { try { await navigator.share({ title: 'ThereBy', text, url }); $('#card').close(); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  copyLink();
+}
+async function copyLink() {
+  let done = true;
+  try { await navigator.clipboard.writeText(`${sharing.text} ${sharing.url}`); } catch { done = false; }
+  if ($('#card').open && done) { $('#card-copy').textContent = t('Copied'); return; }
+  $('#card').close(); toast(done ? t('Copied. Paste it into WhatsApp or any chat.') : t('Couldn’t copy. Share the address of this page instead.'));
+}
+function saveCard() { const a = document.createElement('a'); a.href = sharing.src; a.download = 'ThereBy.png'; document.body.append(a); a.click(); a.remove(); }
 let toasting;
 function toast(text) { const el = $('#toast'); el.textContent = text; el.hidden = false; clearTimeout(toasting); toasting = setTimeout(() => { el.hidden = true; }, 4000); }
 function render() {
@@ -761,6 +808,7 @@ async function start() {
   let known; try { known = localStorage.getItem('thereby.lang'); } catch { /* not allowed */ }
   setLang(known ?? (navigator.language || 'en').slice(0, 2)); translate();
   $('#spot').addEventListener('close', () => { delete ends['spot-place']; });
+  $('#card').addEventListener('close', () => { if (sharing?.src) setTimeout(URL.revokeObjectURL, 60e3, sharing.src); });
   $('#lang').addEventListener('change', (e) => changeLang(e.target.value));
   const load = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(r.status); return r.json(); };
   let table;
@@ -800,6 +848,10 @@ async function start() {
     else if (b.id === 'spot-remove') { saved.write({ ...saved.read(), [spot]: null }); $('#spot').close(); render(); }
     else if (b.id === 'locate-yes') { $('#locate').close(); useHere('from'); }
     else if (b.id === 'locate-no') { herePref('no'); $('#locate').close(); }
+    else if (b.id === 'card-send') sendCard();
+    else if (b.id === 'card-copy') copyLink();
+    else if (b.id === 'card-save') saveCard();
+    else if (b.id === 'card-close') $('#card').close();
     else if (b.id === 'locate-retry') retryHere();
     else if (b.id === 'locate-ok') $('#locate-help').close();
     else if (b.id === 'spot-close') $('#spot').close();

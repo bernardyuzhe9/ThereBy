@@ -29,7 +29,7 @@ That's all you need. You can also:
 | Start or finish on a certain line | The coloured dots under the station |
 | Plan a trip home in one tap | **Home** or **Work** on the first page |
 | Keep a trip for next time | **Save trip** |
-| Send your arrival time to someone | **Share** |
+| Send someone a picture of your trip | **Share** |
 | Check whether a line is running | **Live status** |
 | See the route, and KTM trains moving | **Map** |
 | Use Bahasa Melayu or Chinese | **EN** at the top right |
