@@ -1,5 +1,5 @@
 import { Planner, metres, walkTime, key, stationsRidden } from './planner.js';
-import { planTrip, moment, daysApart } from './trip.js';
+import { planTrip, moment, daysApart, detour } from './trip.js';
 import { t, lang, setLang, LANGS, LOCALE } from './i18n.js';
 import { fetchAlerts, noticeFor, wordsFor, brief } from './alerts.js';
 import { drawCard } from './card.js';
@@ -213,8 +213,8 @@ function showLines() {
   if (back) (choosing && $('.colours [aria-pressed=true]') || $(`[data-choose="${back.end ?? choosing}"]`) || at)?.focus?.({ preventScroll: true });
 }
 /** Something about the trip changed: forget earlier route choices and plan again. */
-function edited() {
-  picks = []; expanded.clear(); fresh = true; plan();
+function edited(keep = []) {
+  picks = keep; expanded.clear(); fresh = true; plan();
   const trip = currentTrip();
   if (trip && result?.parts.length && !result.failed) saved.write(saved.remember(saved.read(), trip));
 }
@@ -488,7 +488,7 @@ function hero(j, p, i, k) {
     ${facts([[t('Journey'), span(j.end - j.start)], [t('Stations'), stationsRidden(j)], [t('Changes'), j.changes || t('Direct')], [t('Cost'), fareText(j.fare)]])}</button>
     <div class="body">${detail(j, p)}</div></article>`;
 }
-const detail = (j, p) => `${trouble(j)}${ridersSay(j)}${lastCall(j, p)}${noRush(j)}<ol class="steps">${steps(j, p)}</ol>${fareTable(j)}`;
+const detail = (j, p) => `${trouble(j, p)}${ridersSay(j)}${lastCall(j, p)}${noRush(j)}<ol class="steps">${steps(j, p)}</ol>${fareTable(j)}`;
 /** First and last trips of the service day this journey belongs to. */
 const boundsSeen = new Map();
 function bounds(j, p) {
@@ -635,7 +635,8 @@ let toasting;
 function toast(text) { const el = $('#toast'); el.textContent = text; el.hidden = false; clearTimeout(toasting); toasting = setTimeout(() => { el.hidden = true; }, 4000); }
 function render() {
   const box = $('#results'), ps = result?.parts ?? [], many = ps.length > 1 || (result?.failed && order().filter((k) => ends[k]).length > 2);
-  let html = result?.down?.length ? downNote() : '';
+  let html = navigator.onLine ? '' : `<div class="note" id="offline"><p>${t('You’re offline. Trips use the saved timetable, and delays can’t be checked.')}</p></div>`;
+  if (result?.down?.length) html += downNote();
   if (skipped.size) html += `<div class="note"><p>${t('Avoiding {x}.', { x: esc([...skipped].map(short).join(', ')) })}</p><button class="link" type="button" data-reset>${t('Use all lines again')}</button></div>`;
   if (result?.failed && order().some((k) => ends[k]?.line)) html += `<div class="note"><p>${t('Try a different colour, or let ThereBy choose.')}</p><button class="link" type="button" data-anyline>${t('Use any line')}</button></div>`;
   if (!result && net && !ends.to) html += welcome();
@@ -680,13 +681,30 @@ function ridersSay(j) {
   if (j.date !== result.now.date) return '';
   return `<p class="riders say">${t('What riders say now:')} ${[...new Set(j.rides.map((r) => r.line))].map((l) => riderLink(l, esc(short(l)))).join(' · ')}</p>`;
 }
-function trouble(j) {
+const hasProblem = (l) => ['warn', 'down'].includes(lineState(l).state);
+let wayRound = {}; // the detour offered for each part, ready to be taken
+/** The best way to avoid the lines with problems, compared with this route on a normal day. */
+function detourNote(j, p) {
+  const i = result.parts.indexOf(p), d = detour(planner, p, j, hasProblem, { avoid: new Set([...result.down, ...skipped]), now: result.now });
+  delete wayRound[i];
+  if (!d) return `<div class="note calm"><p>${t('There’s no other train route without this line right now.')}</p></div>`;
+  wayRound[i] = key(d.j); d.j.fare = fares.price(d.j);
+  const back = p.ask.back, diff = Math.round((back ? j.start - d.j.start : d.j.end - j.end) / 60) * 60;
+  const time = diff > 0 ? t(back ? 'leave {t} earlier' : '{t} later', { t: span(diff) }) : diff < 0 ? t(back ? 'leave {t} later' : '{t} earlier', { t: span(-diff) }) : t('same time');
+  return `<div class="note calm way"><p class="way-top"><b>${t('Without {x}', { x: esc(d.lines.filter((l) => j.rides.some((r) => r.line === l)).map(short).join(', ')) })}</b><b>${clock(d.j.end)}</b></p>
+    <p class="sub">${[time, changesText(d.j.changes), fareText(d.j.fare)].join(' · ')}</p>${bar(d.j)}
+    <p class="sub">${d.also.length ? t('This way uses {x}, which also has a problem.', { x: esc(d.also.map(short).join(', ')) }) : t('Compared with this route on a normal day. The delay may make this way faster.')}</p>
+    <button class="link" type="button" data-skip="${d.lines.join()}" data-part="${i}">${t('Take this route')}</button></div>`;
+}
+function trouble(j, p) {
   if (j.date !== result.now.date) return '';
-  return [...new Set(j.rides.map((r) => r.line))].map((l) => {
+  const lines = [...new Set(j.rides.map((r) => r.line))], many = lines.filter(hasProblem).length > 1;
+  const notes = lines.map((l) => {
     const s = lineState(l);
     if (!['warn', 'down'].includes(s.state)) return '';
-    return `<div class="note ${s.state}" style="margin:0 0 16px"><p><b>${esc(short(l))}: ${esc(s.text)}.</b> ${esc(s.remark || t('Allow extra time.'))}</p>${s.notice?.kind === 'delay' ? noticeHtml(s.notice) : ''}<button class="link" type="button" data-skip="${l}">${t('Avoid this line')}</button></div>`;
+    return `<div class="note ${s.state}" style="margin:0 0 16px"><p><b>${esc(short(l))}: ${esc(s.text)}.</b> ${esc(s.remark || t('Allow extra time.'))}</p>${s.notice?.kind === 'delay' ? noticeHtml(s.notice) : ''}${many ? `<button class="link" type="button" data-skip="${l}">${t('Avoid this line')}</button>` : ''}</div>`;
   }).join('');
+  return notes && notes + detourNote(j, p);
 }
 
 // ---------- Map ----------
@@ -819,7 +837,7 @@ async function refresh() {
   if (result && Math.abs(myNow().sec - result.now.sec) > 20) replan(); // time has moved on, whatever the feeds say
   // Each source updates the page as soon as it answers; neither waits for the other.
   await Promise.all([
-    fetchStatus().then((v) => { live = v; liveError = false; }, () => { liveError = true; }).then(() => { renderStatus(); if (JSON.stringify(live?.lines) !== before) replan(); }),
+    fetchStatus().then((v) => { live = v; live.got = Date.now(); liveError = false; }, () => { liveError = true; if (live && Date.now() - live.got > 900e3) live = null; }).then(() => { renderStatus(); if (JSON.stringify(live?.lines) !== before) replan(); }),
     fetchTrains().then((v) => { trains = v; trainsError = false; }, () => { trains = null; trainsError = true; }).then(() => { renderStatus(); drawTrains(); }),
   ]);
   replan();
@@ -904,7 +922,11 @@ async function start() {
     else if ('save' in b.dataset) { const x = currentTrip(); if (x && !saved.write(saved.toggle(saved.read(), x))) toast(t('Couldn’t save on this browser.')); render(); $('[data-save]')?.focus({ preventScroll: true }); }
     else if ('share' in b.dataset) share();
     else if ('new' in b.dataset) newTrip();
-    else if (b.dataset.skip) { skipped.add(b.dataset.skip); edited(); }
+    else if (b.dataset.skip) {
+      b.dataset.skip.split(',').forEach((l) => skipped.add(l));
+      const keep = result.parts.map((p) => p.journeys[p.open] && key(p.journeys[p.open])); if (b.dataset.part) keep[b.dataset.part] = wayRound[b.dataset.part];
+      edited(b.dataset.part ? keep : []);
+    }
     else if ('reset' in b.dataset) { skipped.clear(); plan(); }
     else if ('include' in b.dataset) { result.down.forEach((l) => included.add(l)); plan(); }
   });
@@ -921,6 +943,9 @@ async function start() {
   offerHere();
   refresh(); checkVersion();
   $('#update').addEventListener('click', update);
+  for (const e of ['online', 'offline']) addEventListener(e, () => { render(); if (e === 'online') refresh(); });
+  // Keep a copy for next time, once everything needed now has loaded.
+  if (BUILD && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   setInterval(() => { refresh(); if (!document.hidden) checkVersion(); }, 60e3);
   document.addEventListener('visibilitychange', () => {
     refresh();

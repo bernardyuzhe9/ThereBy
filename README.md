@@ -40,11 +40,15 @@ Each trip also shows the first and last time you can leave, with a warning when 
 
 <img src="docs/delay.png" width="250" alt="A trip to Kajang with Rapid KL's delay notice and a button to avoid the line">
 
-- **On your trip:** if your train's line has a problem, you see a warning and can tap to **avoid that line**. Lines reported as stopped are left out for you.
+- **On your trip:** if your train's line has a problem, you see a warning and **another way to get there**, with how much longer it takes. Tap **Take this route** to use it. Lines reported as stopped are left out for you.
 - **In Live status:** lines with problems are listed first. The start of Rapid KL's own notice is shown, with a link to read the rest.
 - **Not sure?** Tap **Rider reports** to see what other passengers are saying.
 
 Delays are **not** added to your arrival time, because operators don't say how many minutes they cost. Allow extra time when you see a warning.
+
+## Without internet
+
+After your first visit, ThereBy keeps a copy on your phone or computer. It still opens and plans trips when you have no signal, using the saved timetable. Live status, place search and the map background need internet.
 
 ## How it works
 
@@ -74,7 +78,7 @@ If a source can't be reached, ThereBy keeps the last good timetable, and says so
 
 - No accounts, adverts or trackers.
 - Your exact location is used on your device to plan the trip. It's never saved, and never put in a shared link.
-- Home, Work, saved and recent trips stay in your browser. Clearing your browser data removes them.
+- Home, Work, saved and recent trips, and the copy for use without internet, stay in your browser. Clearing your browser data removes them.
 - Rapid KL's notices are fetched through [Jina Reader](https://jina.ai/reader), a public page-reading service. It sees that someone opened Rapid KL's notices, but nothing about your trip.
 - When you search for a mall or street, your search goes to OpenStreetMap. The map also loads from OpenStreetMap, for the area you're looking at.
 
@@ -127,6 +131,7 @@ A GitHub Action refreshes timetables and frequencies every night and deploys to 
 |---|---|
 | `js/` | The app: `planner.js` finds routes, `fares.js` works out cost, `live.js` reads live status, `alerts.js` reads Rapid KL's notices, `i18n.js` holds the translations |
 | `data/` | Timetables, train frequencies and fares the app reads |
+| `sw.js` | Keeps the copy that works without internet |
 | `scripts/` | Builds the timetables and prepares each release |
 | `tests/` | Automatic checks, run before every release |
 

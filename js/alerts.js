@@ -84,9 +84,10 @@ export async function fetchAlerts(days) {
     for (const a of [...fresh, ...pages.slice(1).flatMap(parseAlerts)]) if (!all.has(a.id)) all.set(a.id, a);
     known = [...all.values()].filter((a) => days.includes(a.date)).sort((a, b) => b.id - a.id);
     // The list cuts each notice short: get the full text of the ones on show, a few at a time.
-    const wanted = LINES.flatMap(([id]) => { const main = noticeFor(known, id, days); return main?.kind === 'delay' && main.full && !wordsFor(known, id, days, true).en ? [main, ...known.filter((a) => a.kind === 'delay' && a.lines.includes(id) && !a.full).slice(0, 1)] : [main]; });
-    const show = [...new Set(wanted.filter((a) => a && !a.full))].slice(0, 3);
-    await Promise.all(show.map(async (a) => { try { const b = parseBody(await reader(a.url, '.elementor-widget-theme-post-content')); if (b.ms) Object.assign(a, b, { full: true }); } catch { /* the short version will do */ } }));
+    const missing = () => { const wanted = LINES.flatMap(([id]) => { const main = noticeFor(known, id, days); return main?.kind === 'delay' && main.full && !wordsFor(known, id, days, true).en ? [main, ...known.filter((a) => a.kind === 'delay' && a.lines.includes(id) && !a.full).slice(0, 1)] : [main]; });
+    return [...new Set(wanted.filter((a) => a && !a.full))].slice(0, 3); };
+    // Twice, so a notice only in Malay is followed at once by the English one about the same delay.
+    for (let n = 0; n < 2; n++) await Promise.all(missing().map(async (a) => { try { const b = parseBody(await reader(a.url, '.elementor-widget-theme-post-content')); if (b.ms) Object.assign(a, b, { full: true }); } catch { /* the short version will do */ } }));
     await Promise.all(known.filter((a) => a.kind === 'frequency' && a.freq === undefined).slice(0, 2).map(async (a) => { try { a.freq = parseFrequency(a.title, await reader(a.url, '.elementor-widget-theme-post-content')); } catch { /* next minute */ } }));
     store.write(known);
     return (last = { list: known, at: Date.now() });

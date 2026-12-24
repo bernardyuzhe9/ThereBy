@@ -12,3 +12,7 @@ edit('index.html', [[/(href|src)="((?:css|js|data)\/[^"?]+|vendor\/leaflet[^"?]+
 for (const f of readdirSync(`${dir}/js`)) if (/from '\.\//.test(readFileSync(`${dir}/js/${f}`, 'utf8'))) edit(`js/${f}`, [[/from '(\.\/[\w-]+\.js)'/g, `from '$1?v=${version}'`]]);
 edit('js/app.js', [[/const BUILD = ''/, `const BUILD = '${version}'`]]);
 writeFileSync(`${dir}/version.txt`, version);
+// The copy kept for use without internet: every file under the address the page asks for it by.
+const list = (d) => readdirSync(`${dir}/${d}`, { withFileTypes: true }).flatMap((f) => f.isDirectory() ? list(`${d}/${f.name}`) : `${d}/${f.name}`);
+const files = ['icon.svg', 'manifest.webmanifest', ...['css', 'js', 'data', 'vendor'].flatMap(list)].filter((f) => !/LICENSE/.test(f)).map((f) => f.startsWith('vendor/fonts/') ? f : `${f}?v=${version}`);
+edit('sw.js', [[/const VERSION = '', FILES = \[\];/, `const VERSION = '${version}', FILES = ${JSON.stringify(files)};`]]);

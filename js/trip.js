@@ -23,7 +23,7 @@ export function planTrip(planner, places, stays, { mode, date, sec, now, avoid =
     if (c) t = back ? moment(parts[0].date, parts[0].start - stays[i]) : moment(parts.at(-1).date, parts.at(-1).end + stays[i - 1]);
     const r = planner[back ? 'arrive' : 'depart'](on(from), i === n - 1 ? on(to) : to.stops, t.date, t.sec, avoid(t));
     const street = from.street || to.street;
-    const part = { from, to, asked: t.sec, date: t.date, ...r, open: 0, direct: street ? walkTime(from.c, to.c) : planner.neighbours(from.stops, to.stops) };
+    const part = { from, to, asked: t.sec, date: t.date, ...r, ask: { from: on(from), to: i === n - 1 ? on(to) : to.stops, sec: t.sec, date: t.date, back }, open: 0, direct: street ? walkTime(from.c, to.c) : planner.neighbours(from.stops, to.stops) };
     if (r.same) {
       const walk = street ? walkTime(from.c, to.c) : 0;
       Object.assign(part, { date: t.date, start: back ? t.sec - walk : t.sec, end: back ? t.sec : t.sec + walk });
@@ -42,4 +42,26 @@ export function planTrip(planner, places, stays, { mode, date, sec, now, avoid =
     if (!r.same && !part.journeys.length) return { parts, failed: part, tooLate: false };
   }
   return { parts, failed: null, tooLate: false };
+}
+
+/**
+ * Another way to make one part of a trip, avoiding the lines of journey j that have problems.
+ * bad(line) says whether a line has a problem. Returns { j, lines, also }: `lines` to avoid to get this route,
+ * `also` any problem lines it can't do without. Null when there is no other way that day.
+ */
+export function detour(planner, part, j, bad, { avoid = new Set(), now }) {
+  const uses = (x) => [...new Set(x.rides.map((r) => r.line))].filter(bad), { ask } = part;
+  let lines = uses(j), first = null;
+  if (!lines.length) return null;
+  for (let n = 0; n < 6; n++) {
+    const r = planner[ask.back ? 'arrive' : 'depart'](ask.from, ask.to, ask.date, ask.sec, new Set([...avoid, ...lines]));
+    if (r.nextDay) break;
+    const js = r.journeys.filter((x) => x.start >= now.sec - daysApart(ask.date, now.date) * DAY - 60);
+    if (!js.length) break;
+    const clean = js.find((x) => !uses(x).length);
+    if (clean) return { j: clean, lines, also: [] };
+    first ??= { j: js[0], lines, also: uses(js[0]) };
+    lines = [...lines, ...uses(js[0])];
+  }
+  return first;
 }
