@@ -49,6 +49,16 @@ const riderLink = (id, label) => {
 };
 // Rapid KL's own notices. Before 4 am the service day is still yesterday's.
 let alerts = null, alertsError = false;
+// Peak-hour train frequencies: Rapid KL's most recent weekday ones, then whatever it has announced for today.
+let usual = [], inUse = '';
+function useFrequencies() {
+  if (!planner) return;
+  const old = addDays(myNow().date, -30), list = [...usual.filter((f) => f.seen > old).map(({ from, to, lines }) => ({ from, to, lines })), ...(alerts?.list ?? []).filter((a) => a.freq).reverse().map((a) => ({ ...a.freq, date: a.date }))];
+  if (JSON.stringify(list) === inUse) return;
+  inUse = JSON.stringify(list);
+  planner.announce(list); boundsSeen.clear(); renderStatus();
+  if (result) replan();
+}
 const alertDays = () => { const n = myNow(); return n.sec < 4 * 3600 ? [n.date, addDays(n.date, -1)] : [n.date]; };
 const noticeText = (a) => brief((lang === 'ms' ? a.ms : a.en || a.ms) || a.title);
 const noticeHtml = (a) => a ? `<p class="remark"><b>Rapid KL:</b> ${esc(noticeText(a))} <a href="${esc(a.url)}" target="_blank" rel="noopener">${t('Read notice')}</a></p>` : '';
@@ -93,7 +103,7 @@ function renderStatus() {
   const wasOpen = $('#status details')?.open;
   $('#status').innerHTML = `<h2>${t('Klang Valley')}</h2><p class="stamp">${stamp}</p>${officialLinks()}<ul class="board">${rows.map(statusRow).join('')}</ul>
     <details${wasOpen ? ' open' : ''}><summary>${t('KTM in the rest of Malaysia')}</summary>${trainsError ? `<p class="stamp">${t('KTM train positions are unavailable right now.')}</p>` : ''}<ul class="board">${rest.map(statusRow).join('')}</ul></details>
-    <p class="fine">${[t('Line status comes from {a}, a community service, so it can lag behind official news on {b}.', { a: '<a href="https://mtrec.name.my">MTREC</a>', b: '<a href="https://myrapid.com.my">MyRapid</a>' }), t('Rapid KL alerts come from its own notices on {a}. They have no posting time, and a delay stays here until Rapid KL says it is over or the day ends.', { a: '<a href="https://myrapid.com.my/tag/rail/">MyRapid</a>' }), t('Rider reports open {a}, an independent site where commuters report problems. They may not be confirmed.', { a: '<a href="https://lrtdown.my">LRTDown.my</a>' }), t('KTM train positions come from {a}.', { a: '<a href="https://developer.data.gov.my">data.gov.my</a>' }), t('MRT and LRT times are averages based on how often trains run, with Putrajaya and Sri Petaling Line times adjusted to published journey times.'), t('Fares are from Rapid KL, KTM and ERL tables.'), t('KTM and KLIA trains use their timetables.'), net.ktmUntil ? t('The KTM timetable runs to {d}.', { d: esc(net.ktmUntil.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')) }) : '', t('Place search and map by {a}.', { a: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' })].join(' ')}</p>`;
+    <p class="fine">${[t('Line status comes from {a}, a community service, so it can lag behind official news on {b}.', { a: '<a href="https://mtrec.name.my">MTREC</a>', b: '<a href="https://myrapid.com.my">MyRapid</a>' }), t('Rapid KL alerts come from its own notices on {a}. They have no posting time, and a delay stays here until Rapid KL says it is over or the day ends.', { a: '<a href="https://myrapid.com.my/tag/rail/">MyRapid</a>' }), t('Rider reports open {a}, an independent site where commuters report problems. They may not be confirmed.', { a: '<a href="https://lrtdown.my">LRTDown.my</a>' }), t('KTM train positions come from {a}.', { a: '<a href="https://developer.data.gov.my">data.gov.my</a>' }), t('MRT and LRT times are averages based on how often trains run, with Putrajaya and Sri Petaling Line times adjusted to published journey times.'), t('Peak-hour train frequencies follow Rapid KL’s latest notices.'), t('Fares are from Rapid KL, KTM and ERL tables.'), t('KTM and KLIA trains use their timetables.'), net.ktmUntil ? t('The KTM timetable runs to {d}.', { d: esc(net.ktmUntil.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')) }) : '', t('Place search and map by {a}.', { a: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' })].join(' ')}</p>`;
   const worst = bad.some(([, s]) => s.state === 'down') ? 'down' : bad.length ? 'warn' : live && !liveError ? 'ok' : '';
   const say = bad.length === 1 ? `${short(bad[0][0])}: ${bad[0][1].text.toLowerCase()}` : bad.length ? t('{n} lines have issues', { n: bad.length }) : live && !liveError ? t('No issues reported') : liveError ? t('Live status unavailable') : t('Checking lines…');
   $('#summary').innerHTML = `<i class="dot ${worst}"></i><span>${esc(say)}</span>`;
@@ -805,7 +815,7 @@ async function refresh() {
   if (document.hidden) return;
   const before = JSON.stringify(live?.lines);
   const told = JSON.stringify(alerts?.list);
-  fetchAlerts(alertDays()).then((v) => { alerts = v; alertsError = false; }, () => { alertsError = true; }).then(() => { renderStatus(); if (JSON.stringify(alerts?.list) !== told) render(); });
+  fetchAlerts(alertDays()).then((v) => { alerts = v; alertsError = false; }, () => { alertsError = true; }).then(() => { const changed = JSON.stringify(alerts?.list) !== told; if (changed) useFrequencies(); renderStatus(); if (changed) render(); });
   if (result && Math.abs(myNow().sec - result.now.sec) > 20) replan(); // time has moved on, whatever the feeds say
   // Each source updates the page as soon as it answers; neither waits for the other.
   await Promise.all([
@@ -847,9 +857,10 @@ async function start() {
   $('#lang').addEventListener('change', (e) => changeLang(e.target.value));
   const load = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(r.status); return r.json(); };
   let table;
+  load(`data/frequency.json${BUILD && `?v=${BUILD}`}`).then((v) => { usual = Array.isArray(v) ? v : []; useFrequencies(); }, () => {}); // optional: the timetable has its own
   try { [net, table] = await Promise.all([load(`data/network.json${BUILD && `?v=${BUILD}`}`), load(`data/fares.json${BUILD && `?v=${BUILD}`}`)]); }
   catch { return say(t('The timetable didn’t load. Check your connection and reload the page.')); }
-  planner = new Planner(net); fares = new Fares(net, table);
+  planner = new Planner(net); useFrequencies(); fares = new Fares(net, table);
   for (const p of net.patterns) for (const t of p.trips ?? []) trips[t.id] = { p, t };
   const now = myNow();
   $('#date').min = now.date;

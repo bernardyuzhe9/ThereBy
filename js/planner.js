@@ -17,6 +17,8 @@ export class Planner {
     for (const [a, b, t] of net.walks) { (this.walks[a] ??= []).push([b, t]); (this.walks[b] ??= []).push([a, t]); }
     this.running = new Map();
     this.holidays = new Set(net.holidays);
+    this.announced = [];
+    this.spliced = new Map();
   }
 
   serviceRuns(svc, date) {
@@ -31,7 +33,29 @@ export class Planner {
     return on;
   }
 
-  windows(p, date) { for (const s in p.freq) if (this.serviceRuns(s, date)) return p.freq[s]; return null; }
+  /**
+   * Announced train frequencies: [{from, to, lines: {KJL: 180}, date?}]. With a date they count on that day only;
+   * without one, on ordinary weekdays. Later entries win. They never change when a line opens or closes.
+   */
+  announce(list) { this.announced = list; this.spliced.clear(); }
+
+  windows(p, date) {
+    for (const s in p.freq) if (this.serviceRuns(s, date)) {
+      const mine = this.announced.filter((a) => a.lines[p.line] && (a.date ? a.date === date : /MonFri/.test(s)));
+      if (!mine.length) return p.freq[s];
+      const key = `${this.net.patterns.indexOf(p)} ${date}`;
+      if (!this.spliced.has(key)) {
+        let w = p.freq[s];
+        for (const a of mine) {
+          const from = Math.max(a.from, w[0][0]), to = Math.min(a.to, w.at(-1)[1]);
+          if (from < to) w = [...w.flatMap(([x, y, h]) => [[x, Math.min(y, from), h], [Math.max(x, to), y, h]]), [from, to, a.lines[p.line]]].filter(([x, y]) => x < y).sort((x, y) => x[0] - y[0]);
+        }
+        this.spliced.set(key, w);
+      }
+      return this.spliced.get(key);
+    }
+    return null;
+  }
 
   /** Next departure from stop i at or after t. Frequency lines give an expected (average) wait. */
   board(p, i, t, date) {

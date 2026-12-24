@@ -25,17 +25,20 @@ jobs:
       - name: Fetch the latest official timetables
         # If a feed is down or fails validation, the last good timetable is kept.
         run: node scripts/build-data.mjs || echo "::warning::Timetable update failed; keeping the last good data"
+      - name: Fetch Rapid KL's latest peak-hour frequencies
+        run: node scripts/frequency.mjs || echo "::warning::Frequency update failed; keeping the last good data"
       - name: Test
         run: node --test tests/*.test.mjs
       - name: Save changed timetables
         if: github.event_name != 'push'
         run: |
           # Ignore the build timestamp when deciding whether anything changed.
-          strip() { sed 's/"built":"[^"]*"//'; }
-          if [ "$(git show HEAD:data/network.json | strip | sha256sum)" != "$(strip < data/network.json | sha256sum)" ]; then
+          strip() { sed 's/"built":"[^"]*"//; s/"seen": *"[^"]*"//'; }
+          both='data/network.json data/frequency.json'
+          if [ "$(for f in $both; do git show "HEAD:$f"; done | strip | sha256sum)" != "$(cat $both | strip | sha256sum)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -qm "Update official timetables" data/network.json
+            git commit -qm "Update official timetables" $both
             git push
           fi
       - name: Collect the site

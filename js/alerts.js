@@ -1,7 +1,7 @@
 // Rapid KL's own rail alerts, from the notices it posts on myrapid.com.my.
 // Browsers can't read that site directly, so a public page reader (r.jina.ai) fetches the page. Everything it
 // returns is treated as untrusted text: it can add a warning to a line, never mark one as stopped.
-const SITE = 'https://myrapid.com.my/', READER = 'https://r.jina.ai/', STORE = 'thereby.alerts';
+export const SITE = 'https://myrapid.com.my/', READER = 'https://r.jina.ai/', STORE = 'thereby.alerts';
 const LINES = [['KGL', /kajang/i], ['PYL', /putrajaya/i], ['KJL', /kelana[ -]jaya/i], ['AGL', /ampang/i], ['SPL', /sri[ -]petaling/i], ['MRL', /monorel|monorail/i], ['SAL', /shah[ -]alam/i], ['BRT', /\bbrt\b/i]];
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const plain = (html) => html.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/p>|<\/li>/gi, '\n').replace(/<[^>]*>/g, ' ')
@@ -32,6 +32,17 @@ export function parseBody(html) {
   if (english.length > 1 && english[0].length < 90 && !/\.$/.test(english[0])) english.shift(); // its title
   return { ms: tidy(ms), en: tidy(english.join('\n')) };
 }
+/** "Kemas Kini Kekerapan Tren (5.00 PM – 7.30 PM)" and its list of lines: {from, to, lines: {KJL: 180}} in seconds. Null if anything looks wrong. */
+export function parseFrequency(title, html) {
+  const times = [...title.matchAll(/(\d{1,2})[.:](\d{2})\s*([ap])\.?m/gi)].map(([, h, m, x]) => ((h % 12) + (/p/i.test(x) ? 12 : 0)) * 3600 + m * 60);
+  if (times.length !== 2 || !(times[0] < times[1]) || times[0] < 5 * 3600 || times[1] - times[0] > 6 * 3600) return null;
+  const lines = {}, put = (id, s) => { const m = s.match(/:\s*(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*min/i), n = m && (m[2] ? (+m[1] + +m[2]) / 2 : +m[1]); if (n >= 2 && n <= 30) lines[id] ??= Math.round(n * 60); };
+  for (const row of plain(String(html)).split('\n')) {
+    if (/ampang/i.test(row) && /petaling/i.test(row)) { for (const part of row.split('/')) if (/putra heights/i.test(part)) put('SPL', part.slice(part.search(/putra heights/i))); else if (/ampang.*chan sow lin/i.test(part)) put('AGL', part); }
+    else { const hit = LINES.filter(([, re]) => re.test(row)); if (hit.length === 1) put(hit[0][0], row); }
+  }
+  return Object.keys(lines).length ? { from: times[0], to: times[1], lines } : null;
+}
 /** What matters for one line now. `days`: the dates that still count. A delay stands until a newer "restored" notice. */
 export function noticeFor(list, line, days) {
   const mine = list.filter((a) => a.lines.includes(line) && days.includes(a.date) && a.kind !== 'frequency').sort((a, b) => b.id - a.id);
@@ -52,7 +63,7 @@ export function brief(s, max = 230) {
   return stop > 60 ? cut.slice(0, stop + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…';
 }
 const store = { read: () => { try { const v = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(v) ? v.filter((a) => a && typeof a.id === 'number' && Array.isArray(a.lines) && String(a.url).startsWith(SITE)) : []; } catch { return []; } }, write: (v) => { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch { /* kept for this visit only */ } } };
-async function reader(path, selector) {
+export async function reader(path, selector) {
   const r = await fetch(READER + path, { headers: { 'X-Return-Format': 'html', 'X-Target-Selector': selector, 'X-Cache-Tolerance': '60' }, signal: AbortSignal.timeout(20000), credentials: 'omit' });
   if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
   return r.text();
@@ -65,17 +76,18 @@ export async function fetchAlerts(days) {
   const start = !known;
   known ??= store.read();
   try {
-    // A page holds only the newest few, so look one page further back the first time and remember the rest.
-    const pages = await Promise.all([reader(`${SITE}tag/rail/`, 'article'), start ? reader(`${SITE}tag/rail/page/2/`, 'article').catch(() => '') : '']);
+    // A page holds only the newest few, so look a little further back the first time and remember the rest.
+    const pages = await Promise.all([1, ...(start ? [2, 3] : [])].map((n) => n === 1 ? reader(`${SITE}tag/rail/`, 'article') : reader(`${SITE}tag/rail/page/${n}/`, 'article').catch(() => '')));
     const fresh = parseAlerts(pages[0]);
     if (!fresh.length) throw new Error('No notices found');
     const all = new Map(known.map((a) => [a.id, a]));
-    for (const a of [...fresh, ...parseAlerts(pages[1])]) if (!all.has(a.id)) all.set(a.id, a);
+    for (const a of [...fresh, ...pages.slice(1).flatMap(parseAlerts)]) if (!all.has(a.id)) all.set(a.id, a);
     known = [...all.values()].filter((a) => days.includes(a.date)).sort((a, b) => b.id - a.id);
     // The list cuts each notice short: get the full text of the ones on show, a few at a time.
     const wanted = LINES.flatMap(([id]) => { const main = noticeFor(known, id, days); return main?.kind === 'delay' && main.full && !wordsFor(known, id, days, true).en ? [main, ...known.filter((a) => a.kind === 'delay' && a.lines.includes(id) && !a.full).slice(0, 1)] : [main]; });
     const show = [...new Set(wanted.filter((a) => a && !a.full))].slice(0, 3);
     await Promise.all(show.map(async (a) => { try { const b = parseBody(await reader(a.url, '.elementor-widget-theme-post-content')); if (b.ms) Object.assign(a, b, { full: true }); } catch { /* the short version will do */ } }));
+    await Promise.all(known.filter((a) => a.kind === 'frequency' && a.freq === undefined).slice(0, 2).map(async (a) => { try { a.freq = parseFrequency(a.title, await reader(a.url, '.elementor-widget-theme-post-content')); } catch { /* next minute */ } }));
     store.write(known);
     return (last = { list: known, at: Date.now() });
   } catch (e) { if (e.status === 429) pausedUntil = Date.now() + 5 * 60e3; throw e; }

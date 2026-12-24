@@ -40,7 +40,7 @@ Each trip also shows the first and last time you can leave, with a warning when 
 
 <img src="docs/how-it-works.svg" width="520" alt="You choose where and when. ThereBy combines that with timetables and fares, finds routes that skip stopped lines, adds walking, waiting and changing trains, and shows your arrival time, steps and cost.">
 
-1. **Timetables.** ThereBy uses the operators' own timetables. MRT, LRT, Monorail, BRT and KTM are checked for changes every night. KLIA trains are updated by hand.
+1. **Timetables.** ThereBy uses the operators' own timetables. MRT, LRT, Monorail, BRT and KTM are checked for changes every night. Peak-hour train frequencies follow Rapid KL's own notices, checked every night and again while you use the app. KLIA trains are updated by hand.
 2. **Routes.** It compares ways to get there, and avoids lines reported as stopped.
 3. **Your time.** It adds up walking to the station, waiting, riding and changing trains.
     - **KTM and KLIA trains** have a real timetable, so it uses the exact departure.
@@ -92,6 +92,7 @@ Plain HTML, CSS and JavaScript, with no build step and no dependencies (Node 22 
 ```sh
 npx http-server .              # open the site
 node scripts/build-data.mjs    # refresh the timetables
+node scripts/frequency.mjs     # refresh Rapid KL's announced peak-hour frequencies
 npm test
 ```
 

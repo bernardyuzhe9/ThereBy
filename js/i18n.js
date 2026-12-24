@@ -29,6 +29,7 @@ export const TEXT = {
   'Line status comes from {a}, a community service, so it can lag behind official news on {b}.': ['Status laluan datang daripada {a}, perkhidmatan komuniti, jadi ia mungkin lewat berbanding berita rasmi di {b}.', '线路状态来自社区服务 {a}，可能比 {b} 的官方消息慢。'],
   'KTM train positions come from {a}.': ['Kedudukan kereta api KTM datang daripada {a}.', 'KTM 列车位置来自 {a}。'],
   'MRT and LRT times are averages based on how often trains run, with Putrajaya and Sri Petaling Line times adjusted to published journey times.': ['Masa MRT dan LRT ialah purata berdasarkan kekerapan kereta api. Masa Laluan Putrajaya dan Sri Petaling dilaraskan mengikut tempoh perjalanan yang diterbitkan.', 'MRT 和 LRT 的时间是按发车频率计算的平均值，Putrajaya 线和 Sri Petaling 线已按公布的行车时间调整。'],
+  'Peak-hour train frequencies follow Rapid KL’s latest notices.': ['Kekerapan tren waktu puncak mengikut notis terkini Rapid KL.', '高峰时段的发车频率以 Rapid KL 最新公告为准。'],
   'Fares are from Rapid KL, KTM and ERL tables.': ['Tambang daripada jadual Rapid KL, KTM dan ERL.', '票价来自 Rapid KL、KTM 和 ERL 的票价表。'], 'KTM and KLIA trains use their timetables.': ['Kereta api KTM dan KLIA mengikut jadual sebenar.', 'KTM 和 KLIA 列车按时刻表计算。'], 'The KTM timetable runs to {d}.': ['Jadual KTM sah hingga {d}.', 'KTM 时刻表有效期至 {d}。'],
   'Place search and map by {a}.': ['Carian tempat dan peta oleh {a}.', '地点搜索和地图由 {a} 提供。'],
   '{n} lines have issues': ['{n} laluan bermasalah', '{n}条线路有异常'], 'No issues reported': ['Tiada masalah dilaporkan', '一切正常'], 'Checking lines…': ['Menyemak laluan…', '正在检查线路…'],
