@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, parseStatus, parseVehicles, locate, mergeTrains } from '../js/live.js';
+import { classify, parseStatus, parseVehicles, locate, mergeTrains, delays } from '../js/live.js';
 test('status wording', () => {
   assert.equal(classify('Normal Service'), 'ok'); assert.equal(classify('Degraded Service'), 'warn'); assert.equal(classify('No Service'), 'down');
   assert.equal(classify('Service Suspended'), 'down'); assert.equal(classify('End of Service'), 'closed'); assert.equal(classify('Something new'), 'warn'); assert.equal(classify(''), 'unknown');
@@ -25,4 +25,11 @@ test('partial GPS feeds do not make trains vanish', () => {
   assert.equal(mergeTrains(seen, [t('A', 1000), t('B', 1000)], 2000).length, 2);
   assert.equal(mergeTrains(seen, [t('A', 60000)], 61000).length, 2);
   assert.deepEqual(mergeTrains(seen, [t('A', 200000)], 302000).map((v) => v.label), ['A']);
+});
+test('line delays: one stray reading never marks a whole line', () => {
+  assert.deepEqual(delays([]), { measured: 0, late: 0, most: 0, typical: 0, delayed: false });
+  assert.equal(delays([69]).delayed, false);
+  assert.equal(delays([2, 69]).delayed, false);
+  assert.equal(delays([0, 3, 4, 45]).late, 1);
+  assert.deepEqual(delays([12, 10, 25]), { measured: 3, late: 3, most: 25, typical: 12, delayed: true });
 });

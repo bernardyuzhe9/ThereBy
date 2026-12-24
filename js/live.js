@@ -61,6 +61,11 @@ export function mergeTrains(seen, fresh, now = Date.now()) {
   for (const [k, v] of seen) if (now - v.at > 5 * 60e3) seen.delete(k);
   return [...seen.values()];
 }
+/** Sums up how late a line's trains are, in minutes. One stray GPS reading never marks a whole line as delayed. */
+export function delays(minutes) {
+  const m = [...minutes].sort((a, b) => a - b), late = m.filter((x) => x >= 5), typical = m.length ? m[Math.floor((m.length - 1) / 2)] : 0;
+  return { measured: m.length, late: late.length, most: late.at(-1) ?? 0, typical, delayed: m.length >= 2 && typical >= 10 };
+}
 const seenTrains = new Map();
 export const fetchTrains = async () => mergeTrains(seenTrains, parseVehicles(new Uint8Array(await (await get(TRAINS_URL)).arrayBuffer())));
 

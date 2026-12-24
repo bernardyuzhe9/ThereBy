@@ -45,7 +45,7 @@ Each trip also shows the first and last time you can leave, with a warning when 
 3. **Your time.** It adds up walking to the station, waiting, riding and changing trains.
     - **KTM and KLIA trains** have a real timetable, so it uses the exact departure.
     - **MRT, LRT, Monorail and BRT** don't publish exact departures, only how often they run. It allows for half the gap between trains, and shows a likely range such as "usually 10:15 to 10:22 AM".
-4. **Live updates.** Line status and KTM train positions refresh every minute.
+4. **Live updates.** Line status and KTM train positions refresh every minute. KTM delays are worked out from each train's GPS position. Every line also links to what riders are reporting.
 
 The route is worked out on your own phone or computer. There is no ThereBy server.
 
