@@ -38,15 +38,13 @@ Each trip also shows the first and last time you can leave, with a warning when 
 
 ## When a line has a problem
 
-<img src="docs/delay.png" width="250" align="right" alt="A trip to Kajang with Rapid KL's delay notice and a button to avoid the line">
+<img src="docs/delay.png" width="250" alt="A trip to Kajang with Rapid KL's delay notice and a button to avoid the line">
 
 - **On your trip:** if your train's line has a problem, you see a warning and can tap to **avoid that line**. Lines reported as stopped are left out for you.
 - **In Live status:** lines with problems are listed first. The start of Rapid KL's own notice is shown, with a link to read the rest.
 - **Not sure?** Tap **Rider reports** to see what other passengers are saying.
 
 Delays are **not** added to your arrival time, because operators don't say how many minutes they cost. Allow extra time when you see a warning.
-
-<br clear="right">
 
 ## How it works
 
