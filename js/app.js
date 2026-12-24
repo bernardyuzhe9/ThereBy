@@ -75,6 +75,8 @@ function statusRow(id) {
   if (id === 'BRT') info.push(t('no live feed exists for this line'));
   return `<li style="--c:${l.color}"><i></i><b>${esc(lineName(id))}</b><span class="state s-${s.state}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${ICON[s.state]}</svg>${esc(s.text)}</span>${s.remark ? `<p class="remark">${esc(s.remark)}</p>` : ''}<p class="info">${esc(info.join(' · '))}</p><p class="riders">${riderLink(id)}</p></li>`;
 }
+/** Rapid KL's own alerts page can't be read by other apps, so open it for the rider instead. */
+const officialLinks = () => `<div class="official"><a href="https://myrapid.com.my/pulse/service-alerts-on-pulse/" target="_blank" rel="noopener"><b>${t('Rapid KL alerts')}</b><span>${t('Official website')}</span></a><a href="https://lrtdown.my/${lang === 'ms' ? 'ms/insiden' : 'incidents'}" target="_blank" rel="noopener"><b>${t('Latest notices')}</b><span>${t('Listed by LRTDown.my')}</span></a></div>`;
 function renderStatus() {
   const bad = VALLEY.map((id) => [id, lineState(id)]).filter(([, s]) => s.state === 'warn' || s.state === 'down');
   const order = { down: 0, warn: 1 };
@@ -83,7 +85,7 @@ function renderStatus() {
   const stamp = liveError ? (live ? t('Can’t reach the live feed. Last report: {t}.', { t: clock(myNow(live.at).sec) }) : t('Can’t reach the live feed. Showing timetable hours only.'))
     : live ? t('Updated {t}. Refreshes every minute.', { t: clock(myNow(live.at).sec) }) : t('Loading live status…');
   const wasOpen = $('#status details')?.open;
-  $('#status').innerHTML = `<h2>${t('Klang Valley')}</h2><p class="stamp">${stamp}</p><ul class="board">${rows.map(statusRow).join('')}</ul>
+  $('#status').innerHTML = `<h2>${t('Klang Valley')}</h2><p class="stamp">${stamp}</p>${officialLinks()}<ul class="board">${rows.map(statusRow).join('')}</ul>
     <details${wasOpen ? ' open' : ''}><summary>${t('KTM in the rest of Malaysia')}</summary>${trainsError ? `<p class="stamp">${t('KTM train positions are unavailable right now.')}</p>` : ''}<ul class="board">${rest.map(statusRow).join('')}</ul></details>
     <p class="fine">${[t('Line status comes from {a}, a community service, so it can lag behind official news on {b}.', { a: '<a href="https://mtrec.name.my">MTREC</a>', b: '<a href="https://myrapid.com.my">MyRapid</a>' }), t('Rider reports open {a}, an independent site where commuters report problems. They may not be confirmed.', { a: '<a href="https://lrtdown.my">LRTDown.my</a>' }), t('KTM train positions come from {a}.', { a: '<a href="https://developer.data.gov.my">data.gov.my</a>' }), t('MRT and LRT times are averages based on how often trains run, with Putrajaya and Sri Petaling Line times adjusted to published journey times.'), t('Fares are from Rapid KL, KTM and ERL tables.'), t('KTM and KLIA trains use their timetables.'), net.ktmUntil ? t('The KTM timetable runs to {d}.', { d: esc(net.ktmUntil.replace(/(\d{4})(\d\d)(\d\d)/, '$3/$2/$1')) }) : '', t('Place search and map by {a}.', { a: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' })].join(' ')}</p>`;
   const worst = bad.some(([, s]) => s.state === 'down') ? 'down' : bad.length ? 'warn' : live && !liveError ? 'ok' : '';
