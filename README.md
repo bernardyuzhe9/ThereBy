@@ -38,7 +38,7 @@ Each trip also shows the first and last time you can leave, with a warning when 
 
 ## When a line has a problem
 
-<img src="docs/delay.png" width="250" alt="A trip to Kajang with Rapid KL's delay notice and a button to avoid the line">
+<img src="docs/delay.png" width="250" alt="A trip from Kajang with a delay notice from Rapid KL, and another way to get there">
 
 - **On your trip:** if your train's line has a problem, you see a warning and **another way to get there**, with how much longer it takes. Tap **Take this route** to use it. Lines reported as stopped are left out for you.
 - **In Live status:** lines with problems are listed first. The start of Rapid KL's own notice is shown, with a link to read the rest.
