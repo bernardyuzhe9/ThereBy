@@ -59,10 +59,10 @@ export function detour(planner, part, j, bad, { avoid = new Set(), now }) {
     if (r.nextDay) break;
     const js = r.journeys.filter((x) => x.start >= now.sec - daysApart(ask.date, now.date) * DAY - 60);
     if (!js.length) break;
-    const clean = js.find((x) => !uses(x).length);
-    // A slow line still beats a clear one that gets you there much later.
-    if (clean) return first && cost(clean) - cost(first.j) > 1200 ? first : { j: clean, lines, also: [] };
     first ??= { j: js[0], lines, also: uses(js[0]) };
+    // A slow line still beats a clear one that gets you there much later.
+    const clean = js.find((x) => !uses(x).length);
+    if (clean) return cost(clean) - cost(first.j) > 1200 ? first : { j: clean, lines, also: [] };
     lines = [...lines, ...uses(js[0])];
   }
   return first;

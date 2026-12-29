@@ -32,3 +32,9 @@ test('every Klang Valley station pair can be priced', () => {
     { const p = F.price({ ...j, date: '2026-12-23' }); if (p.partial) bad.add(p.parts.filter((x) => x.rm === null).map((x) => net.stops[x.from].n + '>' + net.stops[x.to].n).join()); }
   assert.deepEqual([...bad].slice(0, 10), []);
 });
+test('a station too new for the fare table gets its dearer neighbour, marked approximate', () => {
+  const p = net.patterns.find((x) => x.line === 'KTA' && x.stops.includes('18700') && x.stops.includes('19100')), stops = p.stops.flatMap((s) => s === '18700' ? ['18700', 'NEW'] : [s]);
+  const G = new Fares({ ...net, patterns: [{ ...p, stops }] }, load('fares')), next = stops[stops.indexOf('NEW') + 1], f = G.one('ktm', 'NEW', '19100');
+  assert.deepEqual(f, { rm: Math.max(G.one('ktm', '18700', '19100').rm, G.one('ktm', next, '19100').rm), approx: true });
+  assert.equal(G.one('ktm', '18700', '19100').approx, false); assert.equal(G.one('ktm', 'NOWHERE', '19100'), null);
+});

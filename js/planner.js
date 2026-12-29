@@ -17,6 +17,12 @@ export class Planner {
     for (const [a, b, t] of net.walks) { (this.walks[a] ??= []).push([b, t]); (this.walks[b] ??= []).push([a, t]); }
     this.running = new Map();
     this.holidays = new Set(net.holidays);
+    // The dates each operator's timetables cover, first to last.
+    this.covers = {};
+    for (const [k, c] of Object.entries(net.calendar)) if (c.from && c.until) {
+      const r = this.covers[k.split(':')[0]] ??= [c.from, c.until];
+      if (c.from < r[0]) r[0] = c.from; if (c.until > r[1]) r[1] = c.until;
+    }
     this.announced = [];
     this.spliced = new Map();
   }
@@ -26,6 +32,12 @@ export class Planner {
     if (this.running.has(key)) return this.running.get(key);
     const c = this.net.calendar[svc];
     let on = !!c?.days[weekday(date)];
+    if (c?.from && c.until) {
+      // Operators publish the next timetable beside the current one, so use each only on its own dates.
+      // Outside every date given, carry on with the nearest timetable rather than showing no trains.
+      const [first, last] = this.covers[svc.split(':')[0]], d = date.replaceAll('-', ''), day = d < first ? first : d > last ? last : d;
+      if (day < c.from || day > c.until) on = false;
+    }
     if (c?.holiday !== undefined && this.holidays.has(date)) on = !!c.holiday;
     const ex = c?.ex?.[date.replaceAll('-', '')];
     if (ex) on = ex === 1;

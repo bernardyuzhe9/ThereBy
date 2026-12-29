@@ -14,12 +14,22 @@ export class Fares {
   /** Interchanges the operator prices at the minimum fare are inside the gates; the others mean tapping out. */
   inside(a, b) { return a === b || this.cell('rapid', this.data.rapid.cashless, a, b) === 8; }
 
+  /** A Komuter station that isn't in the fare table: the nearest ones on each side that are. */
+  beside(s) {
+    for (const p of this.net.patterns) {
+      const i = ['KTA', 'KTC'].includes(p.line) ? p.stops.indexOf(s) : -1, priced = (x) => this.index.ktm[x] !== undefined;
+      if (i < 0) continue;
+      const found = [p.stops.slice(0, i).findLast(priced), p.stops.slice(i + 1).find(priced)].filter(Boolean);
+      if (found.length) return found;
+    }
+    return [s];
+  }
   ktm(a, b) {
-    const t = this.data.ktm, near = (s) => t.between[s] ?? [s];
+    const t = this.data.ktm, near = (s) => t.between[s] ?? (this.index.ktm[s] === undefined ? this.beside(s) : [s]);
     const all = near(a).flatMap((x) => near(b).map((y) => this.cell('ktm', t.cashless, x, y)));
     if (all.includes(null)) return null;
     // Stations opened after the table was printed: use the dearer neighbour and say it is approximate.
-    return { rm: Math.max(...all) / 10, approx: all.length > 1 };
+    return { rm: Math.max(...all) / 10, approx: [a, b].some((s) => this.index.ktm[s] === undefined) };
   }
   one(op, a, b, date) {
     if (op === 'ktm') return this.ktm(a, b);

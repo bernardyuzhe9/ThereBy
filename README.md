@@ -93,7 +93,7 @@ Times are estimates, so leave extra time for flights and other things you can't 
 | MRT, LRT, Monorail, BRT times | [data.gov.my](https://developer.data.gov.my) GTFS | Average: no exact departures are published, so the app adds half the gap between trains and shows a range |
 | Peak-hour train frequency | Rapid KL's notices on [MyRapid](https://myrapid.com.my/tag/rail/) | Announced for weekday mornings and evenings; other times use the timetable |
 | Rapid KL fares | [Integrated fare table](https://github.com/pkhz/fare-table-ocr), every station pair | Adult card and cash fares |
-| KTM Komuter fares | [KTMB cashless table](https://www.klsentral.info/wp-content/uploads/2018/04/touchngo-ktm-komuter-fare.pdf), in force since December 2015 | Abdullah Hukum and Kajang 2 opened later, so those are estimates |
+| KTM Komuter fares | [KTMB cashless table](https://www.klsentral.info/wp-content/uploads/2018/04/touchngo-ktm-komuter-fare.pdf), in force since December 2015 | Stations opened later, such as Abdullah Hukum, Kajang 2 and Segambut Utara, are estimates |
 | KLIA fares | [ERL](https://www.kliaekspres.com/happenings/news-events/fare-adjustment/) | Switches to the new fares on 1 January 2027 |
 | Line status | [MTREC](https://documenter.getpostman.com/view/40279048/2sAYBd67bZ), a community service | Can lag behind official announcements |
 | Rapid KL delays | Rapid KL's notices on [MyRapid](https://myrapid.com.my/tag/rail/) | Official, but without a posting time |

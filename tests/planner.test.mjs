@@ -75,3 +75,9 @@ test('ETS is used only when nothing else goes there', () => {
   assert.ok(go('KL Sentral', 'Ipoh', WED, hm(8)).journeys.length);
 });
 test('clock and time zone', () => { assert.equal(clock(hm(24, 5)), '12:05 AM'); assert.equal(clock(hm(12)), '12:00 PM'); assert.deepEqual(myNow(Date.UTC(2026, 11, 23, 17)), { date: '2026-12-24', sec: hm(1) }); });
+test('each published timetable is used only on its own dates', () => {
+  const cal = (from, until, days = [1, 1, 1, 1, 1, 1, 1]) => ({ from, until, days }), p = new Planner({ patterns: [], walks: [], holidays: [], calendar: { 'ktm:now': cal('20260801', '20261231'), 'ktm:next': cal('20270101', '20270105'), 'ktm:next_weekday': cal('20270104', '20270105', [0, 1, 1, 1, 1, 1, 0]), 'erl:daily': { days: [1, 1, 1, 1, 1, 1, 1] } } });
+  const on = (d) => ['ktm:now', 'ktm:next', 'ktm:next_weekday', 'erl:daily'].filter((s) => p.serviceRuns(s, d)).join();
+  assert.equal(on('2026-12-29'), 'ktm:now,erl:daily'); assert.equal(on('2027-01-01'), 'ktm:next,erl:daily'); assert.equal(on('2027-01-04'), 'ktm:next,ktm:next_weekday,erl:daily');
+  assert.equal(on('2027-02-10'), 'ktm:next,ktm:next_weekday,erl:daily'); assert.equal(on('2027-02-13'), 'ktm:next,erl:daily'); assert.equal(on('2026-07-01'), 'ktm:now,erl:daily');
+});

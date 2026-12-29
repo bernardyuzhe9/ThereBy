@@ -76,7 +76,7 @@ for (const r of rapid.routes) lines[r.route_short_name] = {
 };
 const calendar = {};
 for (const [k, f] of Object.entries({ rapid, ktm })) for (const c of f.calendar)
-  calendar[`${k}:${c.service_id}`] = { days: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].map((d) => +c[d]), until: c.end_date };
+  calendar[`${k}:${c.service_id}`] = { days: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].map((d) => +c[d]), from: c.start_date, until: c.end_date };
 for (const x of ktm.calendar_dates ?? []) ((calendar[`ktm:${x.service_id}`] ??= { days: [0,0,0,0,0,0,0] }).ex ??= {})[x.date] = +x.exception_type;
 
 const rTimes = group(rapid.stop_times, 'trip_id'), rFreq = group(rapid.frequencies, 'trip_id');
@@ -201,6 +201,6 @@ for (const p of patterns) for (const t of p.trips ?? [p]) for (let i = 1; i < p.
   if (!(t.arr[i] >= t.dep[i - 1]) || !(t.dep[i] >= t.arr[i])) fail(`times go backwards on ${p.line} ${t.id ?? ''} at ${p.stops[i]}`);
 for (const s in stops) if (!stops[s].c.every(Number.isFinite)) fail(`no coordinates for ${s}`);
 
-const out = { built: new Date().toISOString(), ktmUntil: calendar['ktm:komuter_weekday']?.until, holidays: fixes.holidays.dates, lines, stops, stations, via: Object.fromEntries(Object.entries(via).filter(([, v]) => v)), walks, calendar, patterns };
+const out = { built: new Date().toISOString(), ktmUntil: ktm.calendar.map((c) => c.end_date).sort().at(-1), holidays: fixes.holidays.dates, lines, stops, stations, via: Object.fromEntries(Object.entries(via).filter(([, v]) => v)), walks, calendar, patterns };
 writeFileSync(here('../data/network.json'), JSON.stringify(out));
 console.log(`${Object.keys(lines).length} lines, ${stations.length} stations, ${patterns.length} patterns, ${(JSON.stringify(out).length / 1024).toFixed(0)} KB; scaling`, factor);
